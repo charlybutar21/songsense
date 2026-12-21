@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Pencil, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, Copy, Link2, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   formatTranslationAsPlainText,
@@ -23,10 +23,10 @@ interface LyricsReaderProps {
 }
 
 const CONFIDENCE_LABEL: Record<EffectiveConfidence, string> = {
-  high: "Teridentifikasi",
-  medium: "Perkiraan judul",
-  low: "Belum dikenali pasti",
-  manual: "Diedit manual",
+  high: "Verified",
+  medium: "Estimated",
+  low: "Unverified",
+  manual: "Edited",
 };
 
 export function LyricsReader({
@@ -37,7 +37,8 @@ export function LyricsReader({
   onDelete,
   onNewTranslation,
 }: LyricsReaderProps) {
-  const [copied, setCopied] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draftTitle, setDraftTitle] = useState(item.title);
@@ -54,12 +55,23 @@ export function LyricsReader({
     setEditError(null);
   }, [item.id, item.title, item.artist, item.releaseYear]);
 
-  async function handleCopy() {
+  async function handleCopyText() {
     const plainText = formatTranslationAsPlainText(item);
     try {
       await navigator.clipboard.writeText(plainText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopiedText(true);
+      setTimeout(() => setCopiedText(false), 2000);
+    } catch {
+      // Clipboard API unavailable in restricted contexts
+    }
+  }
+
+  async function handleCopyShareLink() {
+    try {
+      const shareUrl = `${window.location.origin}/?tab=lyrics&song=${encodeURIComponent(item.id)}`;
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       // Clipboard API unavailable in restricted contexts
     }
@@ -69,15 +81,19 @@ export function LyricsReader({
     event.preventDefault();
     setEditError(null);
     if (!draftTitle.trim() || !draftArtist.trim()) {
-      setEditError("Judul lagu dan nama penyanyi wajib diisi.");
+      setEditError("Song title and artist name are required.");
       return;
     }
 
     let parsedYear: number | null = null;
     if (draftYear.trim().length > 0) {
       const candidate = Number.parseInt(draftYear.trim(), 10);
-      if (!/^\d{4}$/.test(draftYear.trim()) || candidate < 1900 || candidate > new Date().getFullYear() + 1) {
-        setEditError("Tahun rilis harus berupa 4 digit angka yang valid (mis. 2000).");
+      if (
+        !/^\d{4}$/.test(draftYear.trim()) ||
+        candidate < 1900 ||
+        candidate > new Date().getFullYear() + 1
+      ) {
+        setEditError("Release year must be a valid 4-digit year (e.g. 2000).");
         return;
       }
       parsedYear = candidate;
@@ -87,7 +103,7 @@ export function LyricsReader({
       await onUpdateMetadata(item.id, draftTitle.trim(), draftArtist.trim(), parsedYear);
       setEditing(false);
     } catch (error) {
-      setEditError(error instanceof Error ? error.message : "Gagal menyimpan perubahan.");
+      setEditError(error instanceof Error ? error.message : "Failed to save changes.");
     }
   }
 
@@ -99,24 +115,42 @@ export function LyricsReader({
           onClick={onNewTranslation}
           className="editorial-underline min-h-11 text-sm font-semibold text-[var(--accent)]"
         >
-          Terjemahkan lagu baru
+          New Translation
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleCopy}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--paper-card)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+            onClick={() => void handleCopyShareLink()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--paper-card)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
           >
-            {copied ? (
+            {copiedLink ? (
               <>
                 <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                <span>Tersalin</span>
+                <span>Link Copied</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Share Link</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleCopyText()}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--paper-card)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+          >
+            {copiedText ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
+                <span>Copied</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Salin teks rapi</span>
+                <span>Copy Text</span>
               </>
             )}
           </button>
@@ -128,32 +162,32 @@ export function LyricsReader({
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--line)] bg-transparent px-3.5 text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--ink)] hover:text-[var(--ink)] disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="hidden sm:inline">Ulangi</span>
+            <span className="hidden sm:inline">Retranslate</span>
           </button>
 
           {confirmingDelete ? (
             <div className="flex items-center gap-1.5 rounded-full border border-[var(--danger)] bg-[var(--danger-soft)] px-3 py-1">
-              <span className="text-xs font-medium text-[var(--danger)]">Hapus?</span>
+              <span className="text-xs font-medium text-[var(--danger)]">Delete?</span>
               <button
                 type="button"
                 disabled={isMutating}
                 onClick={() => void onDelete(item.id)}
                 className="min-h-8 px-1.5 text-xs font-semibold text-[var(--danger)] underline"
               >
-                Ya
+                Yes
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmingDelete(false)}
                 className="min-h-8 px-1.5 text-xs text-[var(--muted)]"
               >
-                Batal
+                Cancel
               </button>
             </div>
           ) : (
             <button
               type="button"
-              aria-label="Hapus dari riwayat"
+              aria-label="Delete song from library"
               onClick={() => setConfirmingDelete(true)}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)]"
             >
@@ -172,15 +206,15 @@ export function LyricsReader({
           {item.releaseYear ? (
             <>
               <span aria-hidden="true">·</span>
-              <span>Rilis {item.releaseYear}</span>
+              <span>Released {item.releaseYear}</span>
             </>
           ) : null}
           <span aria-hidden="true">·</span>
-          <span>{item.lineCount} baris lirik</span>
+          <span>{item.lineCount} lines</span>
           {item.fromCache ? (
             <>
               <span aria-hidden="true">·</span>
-              <span>Dari arsip</span>
+              <span>Library Cache</span>
             </>
           ) : null}
         </div>
@@ -198,7 +232,7 @@ export function LyricsReader({
                   htmlFor="edit-song-title"
                   className="font-mono-meta block text-[0.68rem] tracking-[0.04em] text-[var(--muted)] uppercase"
                 >
-                  Judul lagu
+                  Song Title
                 </label>
                 <input
                   id="edit-song-title"
@@ -213,7 +247,7 @@ export function LyricsReader({
                   htmlFor="edit-song-artist"
                   className="font-mono-meta block text-[0.68rem] tracking-[0.04em] text-[var(--muted)] uppercase"
                 >
-                  Nama penyanyi
+                  Artist
                 </label>
                 <input
                   id="edit-song-artist"
@@ -228,7 +262,7 @@ export function LyricsReader({
                   htmlFor="edit-song-year"
                   className="font-mono-meta block text-[0.68rem] tracking-[0.04em] text-[var(--muted)] uppercase"
                 >
-                  Tahun
+                  Year
                 </label>
                 <input
                   id="edit-song-year"
@@ -244,7 +278,7 @@ export function LyricsReader({
             </div>
             <div className="flex items-center gap-3">
               <button type="submit" disabled={isMutating} className="pill-primary min-h-10 py-2">
-                Simpan perubahan
+                Save Changes
               </button>
               <button
                 type="button"
@@ -258,7 +292,7 @@ export function LyricsReader({
                 className="inline-flex min-h-10 items-center gap-1 px-2 text-sm text-[var(--muted)] hover:text-[var(--ink)]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-                Batal
+                Cancel
               </button>
             </div>
           </form>
@@ -279,7 +313,7 @@ export function LyricsReader({
 
             <button
               type="button"
-              aria-label="Edit judul, penyanyi, dan tahun rilis"
+              aria-label="Edit title, artist, and release year"
               onClick={() => setEditing(true)}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
             >
@@ -290,7 +324,7 @@ export function LyricsReader({
       </header>
 
       <section
-        aria-label="Lirik dan terjemahan baris per baris"
+        aria-label="Line-by-line lyrics and translation"
         className="border-t border-[var(--line)] py-8"
       >
         <div className="space-y-6">
@@ -329,13 +363,13 @@ export function LyricsReader({
 
       <section aria-labelledby="song-meaning-heading" className="editorial-panel mt-4 p-6 sm:p-8">
         <p className="font-mono-meta text-[0.68rem] tracking-[0.04em] text-[var(--muted)] uppercase">
-          Ringkasan Narasi
+          Narrative Summary
         </p>
         <h2
           id="song-meaning-heading"
           className="font-editorial mt-1.5 text-[1.65rem] leading-tight font-normal tracking-[-0.03em] text-[var(--ink)]"
         >
-          Makna Keseluruhan <em className="text-[var(--accent)] italic">Cerita Lagu</em>
+          Overall <em className="text-[var(--accent)] italic">Song Meaning</em>
         </h2>
 
         <p className="mt-4 text-[0.96rem] leading-[1.7] text-[var(--ink-secondary)]">
@@ -345,7 +379,7 @@ export function LyricsReader({
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-5">
           {item.songMeaning.emotionalTone ? (
             <span className="font-mono-meta rounded border border-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-1 text-[0.7rem] text-[var(--accent)]">
-              Nuansa: {item.songMeaning.emotionalTone}
+              Mood: {item.songMeaning.emotionalTone}
             </span>
           ) : null}
 

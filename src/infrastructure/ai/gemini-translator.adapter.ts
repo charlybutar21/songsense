@@ -6,8 +6,12 @@ import type {
   AiTranslationResult,
   LyricTranslatorPort,
 } from "@/src/domain/ports";
+import {
+  buildThinkingConfig,
+  postGeminiGenerateContent,
+  throwMappedGeminiError,
+} from "@/src/infrastructure/ai/gemini-http";
 
-const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const REQUEST_TIMEOUT_MS = 45_000;
 
 const geminiPayloadSchema = z.object({
@@ -67,12 +71,13 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
     private readonly apiKey: string,
     private readonly modelName: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly retryDelayMs = 1_100,
   ) {}
 
   public async translate(request: AiTranslationRequest): Promise<AiTranslationResult> {
     if (!this.apiKey || this.apiKey.trim().length === 0) {
       throw new AiProviderError(
-        "GEMINI_API_KEY belum dikonfigurasi di server. Silakan atur secret terlebih dahulu.",
+        "GEMINI_API_KEY is not configured on the server.",
         { status: 503, code: "AI_NOT_CONFIGURED", retryable: false },
       );
     }
@@ -81,31 +86,31 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
     const { uniqueLines, groupsByRepresentative } = deduplicateTranslatableLines(translatableLines);
     const systemInstruction = buildSystemPrompt(request.targetLang);
     const userPrompt = buildUserPrompt(uniqueLines, request.lookupCandidates);
-
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.modelName)}:generateContent`;
     const thinkingConfig = buildThinkingConfig(this.modelName);
 
-    let response = await this.sendGenerateContentRequest(
-      endpoint,
-      systemInstruction,
-      userPrompt,
-      thinkingConfig,
-    );
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.25,
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_RESPONSE_SCHEMA,
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    };
 
-    if (response.status === 400 && thinkingConfig) {
-      const errorPreview = await response.clone().text().catch(() => "");
-      if (!/api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(errorPreview)) {
-        response = await this.sendGenerateContentRequest(
-          endpoint,
-          systemInstruction,
-          userPrompt,
-          undefined,
-        );
-      }
-    }
+    const response = await postGeminiGenerateContent({
+      apiKey: this.apiKey,
+      modelName: this.modelName,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      fetchImpl: this.fetchImpl,
+      contextLabel: "lyrics",
+      retryDelayMs: this.retryDelayMs,
+      payload: {
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        generationConfig,
+      },
+    });
 
     if (!response.ok) {
-      await throwMappedHttpError(response);
+      await throwMappedGeminiError(response, this.modelName);
     }
 
     const body = (await response.json()) as {
@@ -118,24 +123,25 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
 
     const blockReason = body.promptFeedback?.blockReason;
     if (blockReason) {
-      throw new AiProviderError(
-        `Lirik tidak dapat diproses oleh kebijakan konten model (${blockReason}).`,
-        { status: 422, code: "AI_CONTENT_BLOCKED", retryable: false },
-      );
+      throw new AiProviderError(`Lyrics could not be processed due to model policy (${blockReason}).`, {
+        status: 422,
+        code: "AI_CONTENT_BLOCKED",
+        retryable: false,
+      });
     }
 
     const candidate = body.candidates?.[0];
     const finishReason = candidate?.finishReason;
     if (finishReason === "SAFETY" || finishReason === "RECITATION") {
       throw new AiProviderError(
-        "Model menolak memproses lirik ini karena filter keamanan atau hak cipta. Coba potong ke bait tertentu.",
+        "The model declined to process these lyrics due to safety or copyright filters. Try translating a shorter section.",
         { status: 422, code: `AI_${finishReason}`, retryable: false },
       );
     }
 
     const rawText = candidate?.content?.parts?.map((part) => part.text ?? "").join("").trim();
     if (!rawText) {
-      throw new AiProviderError("Model mengembalikan respons kosong. Silakan coba lagi.", {
+      throw new AiProviderError("The model returned an empty response. Please try again.", {
         status: 502,
         code: "AI_EMPTY_RESPONSE",
         retryable: true,
@@ -146,7 +152,7 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
     try {
       parsedJson = JSON.parse(rawText);
     } catch {
-      throw new AiProviderError("Format respons model tidak valid. Silakan coba lagi.", {
+      throw new AiProviderError("Invalid response format from the model. Please try again.", {
         status: 502,
         code: "AI_MALFORMED_JSON",
         retryable: true,
@@ -155,7 +161,7 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
 
     const validated = geminiPayloadSchema.safeParse(parsedJson);
     if (!validated.success) {
-      throw new AiProviderError("Struktur hasil terjemahan tidak lengkap. Silakan coba lagi.", {
+      throw new AiProviderError("Incomplete translation structure from the model. Please try again.", {
         status: 502,
         code: "AI_SCHEMA_MISMATCH",
         retryable: true,
@@ -174,64 +180,6 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
       modelUsed: this.modelName,
     };
   }
-
-  private async sendGenerateContentRequest(
-    endpoint: string,
-    systemInstruction: string,
-    userPrompt: string,
-    thinkingConfig?: Record<string, unknown>,
-  ): Promise<Response> {
-    const generationConfig: Record<string, unknown> = {
-      temperature: 0.25,
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_RESPONSE_SCHEMA,
-    };
-    if (thinkingConfig) {
-      generationConfig.thinkingConfig = thinkingConfig;
-    }
-
-    try {
-      return await this.fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: userPrompt }],
-            },
-          ],
-          generationConfig,
-        }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-    } catch (error) {
-      const isAbort = error instanceof Error && error.name === "TimeoutError";
-      throw new AiProviderError(
-        isAbort
-          ? "Waktu tunggu layanan Gemini habis. Silakan coba lagi."
-          : "Gagal terhubung ke layanan Gemini API.",
-        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
-      );
-    }
-  }
-}
-
-function buildThinkingConfig(modelName: string): Record<string, unknown> | undefined {
-  const lowered = modelName.toLowerCase();
-  if (/gemini-3/i.test(lowered)) {
-    return { thinkingLevel: "MINIMAL" };
-  }
-  if (/gemini-2\.5|flash-latest|flash-lite-latest/i.test(lowered)) {
-    return { thinkingBudget: 0 };
-  }
-  return undefined;
 }
 
 function deduplicateTranslatableLines(
@@ -278,80 +226,6 @@ function expandTranslatedLines(
 
   expanded.sort((a, b) => a.lineNo - b.lineNo);
   return expanded;
-}
-
-async function throwMappedHttpError(response: Response): Promise<never> {
-  const status = response.status;
-  let upstreamMessage = "";
-  try {
-    const raw = await response.text();
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as { error?: { message?: string } };
-        upstreamMessage = (parsed.error?.message ?? raw).trim().slice(0, 200);
-      } catch {
-        upstreamMessage = raw.trim().slice(0, 200);
-      }
-    }
-  } catch {
-    // ignore body read error
-  }
-
-  if (status === 429) {
-    throw new AiProviderError(
-      "Kuota gratis Gemini API sedang padat. Tunggu beberapa detik lalu coba lagi.",
-      {
-        status: 429,
-        code: "AI_QUOTA_EXCEEDED",
-        retryable: true,
-        retryAfterSeconds: 30,
-      },
-    );
-  }
-
-  if (status === 404) {
-    throw new AiProviderError(
-      "Model Gemini yang dipilih tidak tersedia untuk API key ini.",
-      {
-        status: 404,
-        code: "AI_MODEL_NOT_FOUND",
-        retryable: true,
-      },
-    );
-  }
-
-  if (
-    status === 401 ||
-    status === 403 ||
-    /api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(upstreamMessage)
-  ) {
-    throw new AiProviderError(
-      "GEMINI_API_KEY tidak valid atau belum memiliki izin. Pastikan Anda memakai API key dari Google AI Studio (aistudio.google.com/apikey) yang diawali 'AIza...'.",
-      {
-        status: 502,
-        code: "AI_AUTH_ERROR",
-        retryable: false,
-      },
-    );
-  }
-
-  if (status >= 500) {
-    throw new AiProviderError("Server Gemini API sedang mengalami gangguan sementara.", {
-      status: 503,
-      code: "AI_UPSTREAM_UNAVAILABLE",
-      retryable: true,
-    });
-  }
-
-  const safeDetail = upstreamMessage
-    ? `Layanan terjemahan menolak permintaan (HTTP ${status}): ${upstreamMessage}`
-    : `Layanan terjemahan menolak permintaan (HTTP ${status}).`;
-
-  throw new AiProviderError(safeDetail, {
-    status: 502,
-    code: "AI_BAD_REQUEST",
-    retryable: false,
-  });
 }
 
 function buildSystemPrompt(targetLang: string): string {

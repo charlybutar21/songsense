@@ -11,10 +11,10 @@ export interface LiveTranslatePair {
 }
 
 export const LIVE_TRANSLATE_PAIRS: readonly LiveTranslatePair[] = [
-  { id: "zh-id", sourceLang: "zh", targetLang: "id", label: "Mandarin → Bahasa Indonesia" },
-  { id: "id-zh", sourceLang: "id", targetLang: "zh", label: "Bahasa Indonesia → Mandarin" },
-  { id: "id-en", sourceLang: "id", targetLang: "en", label: "Bahasa Indonesia → English" },
-  { id: "en-id", sourceLang: "en", targetLang: "id", label: "English → Bahasa Indonesia" },
+  { id: "zh-id", sourceLang: "zh", targetLang: "id", label: "Mandarin → Indonesian" },
+  { id: "id-zh", sourceLang: "id", targetLang: "zh", label: "Indonesian → Mandarin" },
+  { id: "id-en", sourceLang: "id", targetLang: "en", label: "Indonesian → English" },
+  { id: "en-id", sourceLang: "en", targetLang: "id", label: "English → Indonesian" },
   { id: "zh-en", sourceLang: "zh", targetLang: "en", label: "Mandarin → English" },
   { id: "en-zh", sourceLang: "en", targetLang: "zh", label: "English → Mandarin" },
 ];
@@ -107,16 +107,16 @@ export function parseAudioSource(value: string): MeetingAudioSource {
 
 export function formatDefaultMeetingTitle(now: Date): string {
   try {
-    const formatted = new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
+    const formatted = new Intl.DateTimeFormat("en-US", {
       month: "short",
+      day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
     }).format(now);
-    return `Live Translate ${formatted}`;
+    return `Live Translate · ${formatted}`;
   } catch {
-    return `Live Translate ${now.toISOString().slice(0, 16).replace("T", " ")}`;
+    return `Live Translate · ${now.toISOString().slice(0, 16).replace("T", " ")}`;
   }
 }
 
@@ -131,17 +131,11 @@ export function getLanguageDisplayName(code: string): string {
       return "Mandarin";
     case "id":
     case "id-id":
-      return "Bahasa Indonesia";
+      return "Indonesian";
     case "en":
     case "en-us":
     case "en-gb":
       return "English";
-    case "ja":
-      return "Jepang";
-    case "ko":
-      return "Korea";
-    case "auto":
-      return "Otomatis";
     default:
       return code.toUpperCase();
   }

@@ -9,10 +9,10 @@ interface ProgressStage {
 }
 
 const TRANSLATION_STAGES: readonly ProgressStage[] = [
-  { label: "Menormalisasi bait dan memeriksa arsip lirik", thresholdSeconds: 0 },
-  { label: "Mengenali judul, penyanyi, dan tahun rilis lagu", thresholdSeconds: 1 },
-  { label: "Menerjemahkan lirik baris demi baris secara kontekstual", thresholdSeconds: 3 },
-  { label: "Merangkum makna keseluruhan cerita lagu", thresholdSeconds: 7 },
+  { label: "Normalizing stanzas and checking shared cache", thresholdSeconds: 0 },
+  { label: "Detecting song title, artist, and release year", thresholdSeconds: 1 },
+  { label: "Translating lyrics line by line with context", thresholdSeconds: 3 },
+  { label: "Summarizing the overall story and themes", thresholdSeconds: 7 },
 ];
 
 function formatElapsed(totalSeconds: number): string {
@@ -40,7 +40,6 @@ export function TranslationProgressState() {
     }
   }
 
-  // Smoothly approaches 92% while waiting so progress never appears stuck at 0% or falsely hits 100%.
   const progressPercent = Math.min(92, Math.round(16 + (1 - Math.exp(-elapsedSeconds / 6.5)) * 78));
 
   return (
@@ -53,7 +52,7 @@ export function TranslationProgressState() {
               aria-hidden="true"
             />
             <p className="font-mono-meta text-[0.7rem] tracking-[0.05em] text-[var(--accent)] uppercase">
-              Sedang memproses lirik
+              Processing Lyrics
             </p>
           </div>
           <span className="font-mono-meta text-xs text-[var(--muted)]">
@@ -62,12 +61,12 @@ export function TranslationProgressState() {
         </div>
 
         <h2 className="font-editorial mt-3 text-[1.65rem] leading-tight font-normal tracking-[-0.03em] text-[var(--ink)]">
-          Menyusun terjemahan <em className="text-[var(--accent)] italic">baris demi baris</em>
+          Building <em className="text-[var(--accent)] italic">line-by-line</em> translation
         </h2>
 
         <div
           role="progressbar"
-          aria-label="Progres penerjemahan lirik"
+          aria-label="Lyrics translation progress"
           aria-valuenow={progressPercent}
           aria-valuemin={0}
           aria-valuemax={100}
@@ -121,7 +120,7 @@ export function TranslationProgressState() {
 
         {elapsedSeconds >= 9 ? (
           <p className="font-mono-meta mt-5 border-t border-[var(--line)] pt-4 text-[0.72rem] text-[var(--muted)]">
-            Lirik cukup panjang atau antrean AI sedang sibuk. Tetap di halaman ini, hasil sedang dirapikan...
+            Long lyrics or busy AI queue — stay on this page while we finish polishing the result...
           </p>
         ) : null}
       </div>
@@ -174,7 +173,7 @@ export function ReadingSkeleton({ label }: { readonly label: string }) {
 
 export function HistoryListSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Memuat riwayat lagu" className="space-y-3 px-2 py-2">
+    <div aria-busy="true" aria-label="Loading library" className="space-y-3 px-2 py-2">
       {[1, 2, 3, 4, 5].map((item) => (
         <div key={item} className="border-b border-[var(--line)] pb-3">
           <div className="skeleton-bar h-4 w-3/4" />

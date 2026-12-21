@@ -13,7 +13,6 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { MeetingSummaryPanel } from "@/src/components/meeting/meeting-summary-panel";
 import { TranscriptFeed } from "@/src/components/meeting/transcript-feed";
@@ -25,7 +24,7 @@ import {
   type MeetingSourceLang,
   type MeetingTargetLang,
 } from "@/src/domain/entities/meeting";
-import { ApiClientError, apiClient } from "@/src/lib/api-client";
+import { apiClient } from "@/src/lib/api-client";
 import {
   isTabAudioSupported,
   LiveAudioController,
@@ -47,13 +46,12 @@ const SOURCE_OPTIONS: readonly {
   readonly label: string;
   readonly hint: string;
 }[] = [
-  { value: "mic", label: "Mikrofon", hint: "Tatap muka / speaker ruangan" },
-  { value: "tab", label: "Audio Tab", hint: "Zoom / Meet / Teams (Desktop)" },
-  { value: "mixed", label: "Mic + Tab", hint: "Suaramu + lawan bicara online" },
+  { value: "mic", label: "Microphone", hint: "In-person or room speaker" },
+  { value: "tab", label: "Tab Audio", hint: "Zoom, Meet, Teams, or YouTube (Desktop)" },
+  { value: "mixed", label: "Mic + Tab", hint: "Your voice + online speaker" },
 ];
 
 export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspaceProps) {
-  const router = useRouter();
   const [tabSupported, setTabSupported] = useState(true);
   const [webSpeechSupported, setWebSpeechSupported] = useState(false);
   const [activeEngine, setActiveEngine] = useState<"fast_text" | "audio_ai" | null>(null);
@@ -143,36 +141,32 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
     };
   }, []);
 
-  const stopAllCapture = useCallback(async (flushPending: boolean) => {
-    if (!flushPending) {
-      queueGenRef.current += 1;
-    }
-    speechControllerRef.current?.stop(flushPending);
-    await controllerRef.current?.stop(flushPending);
-    setInterimText("");
-    setActiveEngine(null);
-    setCaptureStatus("idle");
-    setAudioLevel(0);
-  }, [setAudioLevel, setCaptureStatus]);
+  const stopAllCapture = useCallback(
+    async (flushPending: boolean) => {
+      if (!flushPending) {
+        queueGenRef.current += 1;
+      }
+      speechControllerRef.current?.stop(flushPending);
+      await controllerRef.current?.stop(flushPending);
+      setInterimText("");
+      setActiveEngine(null);
+      setCaptureStatus("idle");
+      setAudioLevel(0);
+    },
+    [setAudioLevel, setCaptureStatus],
+  );
 
   const enqueueAudioUtterance = useCallback(
     (payload: CapturedUtterancePayload) => {
       const sessionId = activeSessionIdRef.current;
-      if (!sessionId) return;
-
-      // Prevent unbounded backlog if upstream AI is temporarily slow.
-      if (queuedPendingRef.current >= 3) {
-        return;
-      }
+      if (!sessionId || queuedPendingRef.current >= 3) return;
 
       const gen = queueGenRef.current;
       queuedPendingRef.current += 1;
       incrementPending();
       uploadQueueRef.current = uploadQueueRef.current
         .then(async () => {
-          if (gen !== queueGenRef.current) {
-            return;
-          }
+          if (gen !== queueGenRef.current) return;
           try {
             const response = await apiClient.interpretMeetingAudio(sessionId, {
               audioBase64: payload.audioBase64,
@@ -189,16 +183,11 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               setErrorMessage(null);
             }
           } catch (error) {
-            if (error instanceof ApiClientError && error.status === 401) {
-              await stopAllCapture(false);
-              router.push("/login");
-              return;
-            }
             if (gen === queueGenRef.current) {
               setErrorMessage(
                 error instanceof Error
                   ? error.message
-                  : "Gagal menerjemahkan segmen suara. Sistem tetap mendengarkan.",
+                  : "Failed to translate audio segment. Listening continues.",
               );
             }
           } finally {
@@ -211,14 +200,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           decrementPending();
         });
     },
-    [
-      appendSegmentToActive,
-      decrementPending,
-      incrementPending,
-      router,
-      setErrorMessage,
-      stopAllCapture,
-    ],
+    [appendSegmentToActive, decrementPending, incrementPending, setErrorMessage],
   );
 
   const enqueueTranscriptUtterance = useCallback(
@@ -231,9 +213,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       incrementPending();
       uploadQueueRef.current = uploadQueueRef.current
         .then(async () => {
-          if (gen !== queueGenRef.current) {
-            return;
-          }
+          if (gen !== queueGenRef.current) return;
           try {
             const response = await apiClient.interpretMeetingAudio(sessionId, {
               transcriptText: payload.transcriptText,
@@ -250,16 +230,11 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               setErrorMessage(null);
             }
           } catch (error) {
-            if (error instanceof ApiClientError && error.status === 401) {
-              await stopAllCapture(false);
-              router.push("/login");
-              return;
-            }
             if (gen === queueGenRef.current) {
               setErrorMessage(
                 error instanceof Error
                   ? error.message
-                  : "Gagal menerjemahkan ucapan. Sistem tetap mendengarkan.",
+                  : "Failed to translate speech. Listening continues.",
               );
             }
           } finally {
@@ -272,14 +247,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           decrementPending();
         });
     },
-    [
-      appendSegmentToActive,
-      decrementPending,
-      incrementPending,
-      router,
-      setErrorMessage,
-      stopAllCapture,
-    ],
+    [appendSegmentToActive, decrementPending, incrementPending, setErrorMessage],
   );
 
   const startAudioAiEngine = useCallback(
@@ -304,13 +272,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       setActiveEngine("audio_ai");
       await controllerRef.current.start(source);
     },
-    [
-      enqueueAudioUtterance,
-      setAudioLevel,
-      setCaptureStatus,
-      silenceHangoverMs,
-      speechThreshold,
-    ],
+    [enqueueAudioUtterance, setAudioLevel, setCaptureStatus, silenceHangoverMs, speechThreshold],
   );
 
   async function ensureActiveSession(): Promise<string> {
@@ -358,7 +320,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               setStatusNotice(reason);
               void startAudioAiEngine("mic").catch((err) => {
                 setErrorMessage(
-                  err instanceof Error ? err.message : "Tidak dapat memulai penangkapan audio.",
+                  err instanceof Error ? err.message : "Unable to start audio capture.",
                 );
                 setActiveEngine(null);
                 setCaptureStatus("idle");
@@ -372,13 +334,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
         await startAudioAiEngine(audioSourceRef.current);
       }
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 401) {
-        router.push("/login");
-        return;
-      }
-      setErrorMessage(
-        error instanceof Error ? error.message : "Tidak dapat memulai penangkapan audio.",
-      );
+      setErrorMessage(error instanceof Error ? error.message : "Unable to start audio capture.");
       setActiveEngine(null);
       setCaptureStatus("idle");
       setAudioLevel(0);
@@ -394,7 +350,6 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
     if (next.targetLang) setTargetLang(next.targetLang);
     if (next.directionMode) setDirectionMode(next.directionMode);
 
-    // If user switches between Satu Arah and Dua Arah while listening on Mic, switch engines smoothly.
     if (
       next.directionMode &&
       captureStatus !== "idle" &&
@@ -446,9 +401,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       upsertSession(updated);
       setIsEditingTitle(false);
     } catch (error) {
-      setErrorMessage(
-        error instanceof Error ? error.message : "Gagal memperbarui judul sesi.",
-      );
+      setErrorMessage(error instanceof Error ? error.message : "Failed to update session title.");
     }
   }
 
@@ -460,12 +413,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       const updated = await apiClient.summarizeMeeting(activeSession.id);
       upsertSession(updated);
     } catch (error) {
-      if (error instanceof ApiClientError && error.status === 401) {
-        router.push("/login");
-        return;
-      }
       setErrorMessage(
-        error instanceof Error ? error.message : "Gagal membuat ringkasan sesi.",
+        error instanceof Error ? error.message : "Failed to generate session summary.",
       );
     } finally {
       setSummarizing(false);
@@ -479,8 +428,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       .map((seg) => {
         const lines = [
           `[#${seg.sequenceNo} - ${getLanguageDisplayName(seg.detectedLang)}]`,
-          `Terjemahan: ${seg.translatedText}`,
-          `Asli: ${seg.originalText}`,
+          `Translation: ${seg.translatedText}`,
+          `Original: ${seg.originalText}`,
         ];
         if (showPinyin && seg.romanization) {
           lines.push(`Pinyin: ${seg.romanization}`);
@@ -513,7 +462,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           {activeSession && isEditingTitle ? (
             <form onSubmit={handleSaveTitle} className="mt-1.5 flex flex-wrap items-center gap-2">
               <label htmlFor="meeting-title-edit" className="sr-only">
-                Judul sesi Live Translate
+                Session title
               </label>
               <input
                 id="meeting-title-edit"
@@ -525,14 +474,14 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 className="min-h-10 flex-1 rounded border border-[var(--line-strong)] bg-[var(--paper-card)] px-3 text-base text-[var(--ink)]"
               />
               <button type="submit" className="pill-primary min-h-10 px-4 py-1.5 text-xs">
-                Simpan
+                Save
               </button>
               <button
                 type="button"
                 onClick={() => setIsEditingTitle(false)}
                 className="min-h-10 rounded-full border border-[var(--line)] px-3.5 text-xs font-medium text-[var(--muted)]"
               >
-                Batal
+                Cancel
               </button>
             </form>
           ) : (
@@ -547,7 +496,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                     setTitleDraft(activeSession.title);
                     setIsEditingTitle(true);
                   }}
-                  aria-label="Ubah judul sesi"
+                  aria-label="Edit session title"
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -557,8 +506,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           )}
 
           <p className="mt-1.5 text-sm text-[var(--muted)]">
-            VoiceSense otomatis mendeteksi suara dan menerjemahkan percakapan Mandarin, Bahasa
-            Indonesia, dan English secara real-time.
+            Automatically detects speech and translates Mandarin, Indonesian, and English
+            conversations in real time.
           </p>
         </div>
 
@@ -571,7 +520,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--paper)] disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isSummarizing ? "Meringkas..." : "Ringkas Sesi"}</span>
+              <span>{isSummarizing ? "Summarizing..." : "Summarize"}</span>
             </button>
 
             <button
@@ -583,12 +532,12 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               {copiedAll ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                  <span>Tersalin</span>
+                  <span>Copied</span>
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salin Semua</span>
+                  <span>Copy All</span>
                 </>
               )}
             </button>
@@ -604,21 +553,21 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                   }}
                   className="inline-flex min-h-10 items-center rounded-full bg-[var(--danger)] px-3.5 text-xs font-semibold text-white"
                 >
-                  Ya, Hapus
+                  Confirm Delete
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
                   className="min-h-10 rounded-full border border-[var(--line)] px-3 text-xs text-[var(--muted)]"
                 >
-                  Batal
+                  Cancel
                 </button>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                aria-label="Hapus sesi Live Translate ini"
+                aria-label="Delete session"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -629,7 +578,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       </div>
 
       {/* Primary Live Control Console */}
-      <section aria-label="Kontrol pendengaran otomatis" className="editorial-sheet p-5 sm:p-6">
+      <section aria-label="Live listening controls" className="editorial-sheet p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <button
@@ -644,12 +593,12 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               {isListening ? (
                 <>
                   <Pause className="h-4 w-4" aria-hidden="true" />
-                  <span>Jeda Mendengarkan</span>
+                  <span>Pause Listening</span>
                 </>
               ) : (
                 <>
                   <Mic className="h-4 w-4" aria-hidden="true" />
-                  <span>Mulai Mendengarkan</span>
+                  <span>Start Listening</span>
                 </>
               )}
             </button>
@@ -668,21 +617,21 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 />
                 <span className="text-sm font-semibold text-[var(--ink)]">
                   {isRecordingSpeech
-                    ? "Suara terdeteksi · Merekam..."
+                    ? "Speech detected · Recording..."
                     : isListening
-                      ? "Siaga mendengarkan suara..."
-                      : "Tidak aktif"}
+                      ? "Listening for speech..."
+                      : "Idle"}
                 </span>
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {activeEngine === "fast_text" ? (
                   <span className="font-mono-meta rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[0.65rem] font-medium text-[var(--accent)]">
-                    Mode Cepat · Teks Live
+                    Fast Mode · Live Text
                   </span>
                 ) : (
                   <div
-                    aria-label="Level sinyal audio"
+                    aria-label="Audio input level"
                     className="h-1.5 w-36 overflow-hidden rounded-full bg-[var(--paper-elevated)] sm:w-44"
                   >
                     <div
@@ -695,7 +644,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 )}
                 {pendingCount > 0 ? (
                   <span className="font-mono-meta text-[0.68rem] text-[var(--accent)]">
-                    Menerjemahkan ({pendingCount})
+                    Translating ({pendingCount})
                   </span>
                 ) : null}
               </div>
@@ -709,7 +658,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
             className="inline-flex min-h-10 items-center gap-1.5 self-start rounded-full border border-[var(--line)] px-3.5 text-xs font-medium text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] sm:self-center"
           >
             <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sensitivitas</span>
+            <span>Sensitivity</span>
           </button>
         </div>
 
@@ -717,7 +666,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
         <div className="mt-5 grid gap-4 border-t border-[var(--line)] pt-5 md:grid-cols-2">
           <div>
             <p className="font-mono-meta mb-2 text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase">
-              Sumber Audio {isListening ? "(jeda untuk mengubah)" : ""}
+              Audio Source {isListening ? "(pause to change)" : ""}
             </p>
             <div className="grid grid-cols-3 gap-2">
               {SOURCE_OPTIONS.map((option) => {
@@ -729,7 +678,11 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                     type="button"
                     disabled={isListening || unavailable}
                     onClick={() => setAudioSource(option.value)}
-                    title={unavailable ? "Audio tab hanya didukung browser desktop Chrome/Edge" : option.hint}
+                    title={
+                      unavailable
+                        ? "Tab audio is supported on desktop Chrome/Edge only"
+                        : option.hint
+                    }
                     className={`flex min-h-11 flex-col items-center justify-center rounded border px-2 py-2 text-center transition-colors ${
                       selected
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -752,8 +705,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
             </div>
             {audioSource !== "mic" ? (
               <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
-                Tips audio tab: saat jendela pilihan browser muncul, pilih tab Zoom/Google
-                Meet/Teams/YouTube lalu centang <strong>Share tab audio / Bagikan audio tab</strong>.
+                Tip: When the browser picker opens, choose the Zoom, Meet, Teams, or YouTube tab and
+                check <strong>Share tab audio</strong>.
               </p>
             ) : null}
           </div>
@@ -764,7 +717,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 htmlFor="live-translate-pair"
                 className="font-mono-meta mb-1.5 block text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase"
               >
-                Bahasa Terjemahan
+                Translation Pair
               </label>
               <div className="flex items-center gap-2">
                 <select
@@ -795,8 +748,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                       targetLang: sourceLang,
                     })
                   }
-                  title="Tukar arah bahasa"
-                  aria-label="Tukar arah bahasa"
+                  title="Swap languages"
+                  aria-label="Swap languages"
                   className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
@@ -820,8 +773,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                   }`}
                 >
                   {directionMode === "two_way"
-                    ? `Dua Arah (${getLanguageDisplayName(sourceLang)} ↔ ${getLanguageDisplayName(targetLang)})`
-                    : `Satu Arah (${getLanguageDisplayName(sourceLang)} → ${getLanguageDisplayName(targetLang)})`}
+                    ? `Two-Way (${getLanguageDisplayName(sourceLang)} ↔ ${getLanguageDisplayName(targetLang)})`
+                    : `One-Way (${getLanguageDisplayName(sourceLang)} → ${getLanguageDisplayName(targetLang)})`}
                 </button>
               </div>
 
@@ -833,7 +786,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                     onChange={(e) => setShowPinyin(e.target.checked)}
                     className="h-4 w-4 accent-[var(--accent)]"
                   />
-                  Tampilkan Pinyin
+                  Show Pinyin
                 </label>
               ) : null}
             </div>
@@ -845,7 +798,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
             <div>
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor="vad-threshold" className="font-medium text-[var(--ink)]">
-                  Ambang Deteksi Suara
+                  Voice Detection Threshold
                 </label>
                 <span className="font-mono-meta text-[var(--muted)]">
                   {speechThreshold.toFixed(3)}
@@ -862,17 +815,17 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 className="mt-2 w-full accent-[var(--accent)]"
               />
               <p className="mt-1 text-[0.72rem] text-[var(--muted)]">
-                Geser kiri untuk suara pelan, geser kanan bila ruangan agak bising.
+                Lower for softer voices, raise in noisier rooms (Audio AI mode).
               </p>
             </div>
 
             <div>
               <div className="flex items-center justify-between text-xs">
                 <label htmlFor="vad-silence" className="font-medium text-[var(--ink)]">
-                  Jeda Akhir Kalimat
+                  End-of-Sentence Pause
                 </label>
                 <span className="font-mono-meta text-[var(--muted)]">
-                  {(silenceHangoverMs / 1000).toFixed(2)} dtk
+                  {(silenceHangoverMs / 1000).toFixed(2)}s
                 </span>
               </div>
               <input
@@ -886,7 +839,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 className="mt-2 w-full accent-[var(--accent)]"
               />
               <p className="mt-1 text-[0.72rem] text-[var(--muted)]">
-                Berapa lama jeda hening sebelum segmen langsung dikirim untuk diterjemahkan.
+                Silence duration before sending a segment for translation.
               </p>
             </div>
           </div>

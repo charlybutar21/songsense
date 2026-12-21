@@ -79,7 +79,7 @@ export class LiveAudioController {
     }
 
     if (typeof window === "undefined" || !navigator.mediaDevices) {
-      throw new Error("Browser ini belum mendukung akses audio secara langsung.");
+      throw new Error("This browser does not support direct audio capture.");
     }
 
     this.currentSource = source;
@@ -101,7 +101,7 @@ export class LiveAudioController {
       if (source === "tab" || source === "mixed") {
         if (!isTabAudioSupported()) {
           throw new Error(
-            "Tangkap audio tab meeting hanya didukung di browser desktop (Chrome/Edge). Gunakan mode Mikrofon pada perangkat ini.",
+            "Tab audio capture is supported on desktop Chrome/Edge only. Switch to Microphone mode on this device.",
           );
         }
 
@@ -118,7 +118,7 @@ export class LiveAudioController {
         if (audioTracks.length === 0) {
           stopAllTracks(displayStream);
           throw new Error(
-            "Audio tab tidak terdeteksi. Saat memilih tab meeting (Zoom/Meet/Teams), pastikan kotak 'Share tab audio / Bagikan audio tab' dicentang.",
+            "No tab audio detected. When selecting a browser tab, make sure 'Share tab audio' is checked.",
           );
         }
 
@@ -128,7 +128,7 @@ export class LiveAudioController {
             if (this.running) {
               void this.stop(true).then(() => {
                 this.callbacks.onStreamEnded(
-                  "Berbagi audio tab dihentikan. Klik Mulai Mendengarkan untuk menyambungkan kembali.",
+                  "Tab audio sharing stopped. Click Start Listening to reconnect.",
                 );
               });
             }
@@ -265,14 +265,12 @@ function normalizePermissionError(error: unknown): Error {
   if (error instanceof DOMException) {
     if (error.name === "NotAllowedError") {
       return new Error(
-        "Izin audio ditolak atau dibatalkan. Izinkan akses mikrofon / tab audio di browser untuk mulai mendengarkan.",
+        "Audio permission was denied or cancelled. Allow microphone or tab audio access to start listening.",
       );
     }
     if (error.name === "NotFoundError") {
-      return new Error("Perangkat mikrofon tidak ditemukan pada perangkat ini.");
+      return new Error("No microphone device was found on this device.");
     }
   }
-  return error instanceof Error
-    ? error
-    : new Error("Gagal memulai perekaman audio otomatis.");
+  return error instanceof Error ? error : new Error("Failed to start automatic audio capture.");
 }

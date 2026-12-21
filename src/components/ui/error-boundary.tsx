@@ -26,21 +26,21 @@ export class AppErrorBoundary extends React.Component<
           role="alert"
           className="editorial-panel mx-auto my-16 max-w-lg p-8 text-center"
         >
-          <p className="font-mono-meta text-xs tracking-wide text-[var(--muted)]">
-            Status tampilan
+          <p className="font-mono-meta text-xs tracking-wide text-[var(--muted)] uppercase">
+            Display Error
           </p>
           <h2 className="font-editorial mt-2 text-2xl font-normal tracking-tight text-[var(--ink)]">
-            Tampilan mengalami kendala
+            Something went wrong
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
-            Sebagian komponen gagal dimuat. Muat ulang halaman untuk melanjutkan membaca lirikmu.
+            A display component failed to render. Reload the page to continue.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
             className="pill-primary mt-6"
           >
-            Muat ulang halaman
+            Reload Page
           </button>
         </div>
       );

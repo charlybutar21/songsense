@@ -35,7 +35,7 @@ export class ValidationError extends DomainError {
     super({
       code: "VALIDATION_ERROR",
       status: 400,
-      title: "Input tidak valid",
+      title: "Invalid input",
       detail,
       fieldErrors,
     });
@@ -43,22 +43,22 @@ export class ValidationError extends DomainError {
 }
 
 export class UnauthorizedError extends DomainError {
-  constructor(detail = "Sesi kamu tidak valid atau sudah berakhir. Silakan login kembali.") {
+  constructor(detail = "Authentication required.") {
     super({
       code: "UNAUTHORIZED",
       status: 401,
-      title: "Autentikasi diperlukan",
+      title: "Unauthorized",
       detail,
     });
   }
 }
 
 export class NotFoundError extends DomainError {
-  constructor(detail = "Riwayat terjemahan tidak ditemukan.") {
+  constructor(detail = "Requested item was not found.") {
     super({
       code: "NOT_FOUND",
       status: 404,
-      title: "Data tidak ditemukan",
+      title: "Not found",
       detail,
     });
   }
@@ -69,7 +69,7 @@ export class RateLimitError extends DomainError {
     super({
       code: "RATE_LIMIT_EXCEEDED",
       status: 429,
-      title: "Batas permintaan tercapai",
+      title: "Rate limit reached",
       detail,
       retryAfterSeconds,
       retryable: true,
@@ -90,7 +90,7 @@ export class AiProviderError extends DomainError {
     super({
       code: options?.code ?? "AI_PROVIDER_ERROR",
       status: options?.status ?? 502,
-      title: "Layanan terjemahan sementara terkendala",
+      title: "AI service temporarily unavailable",
       detail,
       retryable: options?.retryable ?? true,
       retryAfterSeconds: options?.retryAfterSeconds,
@@ -105,10 +105,10 @@ export class LineAlignmentError extends DomainError {
     super({
       code: "LINE_ALIGNMENT_MISMATCH",
       status: 502,
-      title: "Terjemahan baris tidak sejajar",
+      title: "Line alignment mismatch",
       detail:
         detail ??
-        `Hasil terjemahan tidak lengkap untuk baris: ${missingLineNumbers.slice(0, 10).join(", ")}.`,
+        `Incomplete translation alignment for lines: ${missingLineNumbers.slice(0, 10).join(", ")}.`,
       retryable: true,
     });
     this.missingLineNumbers = missingLineNumbers;

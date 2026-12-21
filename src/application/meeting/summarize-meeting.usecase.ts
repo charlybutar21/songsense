@@ -20,21 +20,22 @@ export class SummarizeMeetingUseCase {
   public async execute(input: {
     readonly userId: string;
     readonly sessionId: string;
+    readonly rateLimitScope?: string;
   }): Promise<MeetingSessionDetail> {
     const session = await this.deps.meetingRepo.findByIdForUser(input.sessionId, input.userId);
     if (!session) {
-      throw new NotFoundError("Sesi meeting tidak ditemukan.");
+      throw new NotFoundError("Live Translate session was not found.");
     }
 
     if (session.segments.length === 0) {
-      throw new ValidationError(
-        "Belum ada transkrip percakapan pada sesi ini untuk diringkas.",
-      );
+      throw new ValidationError("There are no transcript segments in this session to summarize.");
     }
 
     await this.deps.rateLimiter.consumeOrThrow({
       userId: input.userId,
-      action: "meeting_summary",
+      action: input.rateLimitScope
+        ? `meeting_summary:${input.rateLimitScope}`
+        : "meeting_summary",
       maxRequests: 10,
       windowSeconds: 600,
     });
@@ -57,7 +58,7 @@ export class SummarizeMeetingUseCase {
     });
 
     if (!updated) {
-      throw new NotFoundError("Sesi meeting tidak ditemukan.");
+      throw new NotFoundError("Live Translate session was not found.");
     }
 
     return updated;

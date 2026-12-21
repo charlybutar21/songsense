@@ -243,4 +243,56 @@ describe("GeminiTranslatorAdapter contract", () => {
       { lineNo: 5, translation: "Namun saat kita bersentuhan, aku sadar" },
     ]);
   });
+
+  it("retries automatically once on transient HTTP 503 high-demand spike before succeeding", async () => {
+    const lyrics = await NormalizedLyrics.create("Look at the stars\nLook how they shine for you");
+    const mockFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: { code: 503, message: "High demand", status: "UNAVAILABLE" } }),
+          { status: 503 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                finishReason: "STOP",
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        detectedTitle: "Yellow",
+                        detectedArtist: "Coldplay",
+                        detectedReleaseYear: 2000,
+                        detectionConfidence: "high",
+                        lines: [
+                          { lineNo: 1, translation: "Lihatlah bintang-bintang" },
+                          { lineNo: 2, translation: "Lihat bagaimana mereka bersinar untukmu" },
+                        ],
+                        songMeaning: {
+                          summary: "Ungkapan kekaguman yang tulus.",
+                          themes: ["Cinta"],
+                          emotionalTone: "Hangat",
+                        },
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    // retryDelayMs = 0 keeps unit test instantaneous while exercising full backoff retry path
+    const adapter = new GeminiTranslatorAdapter("test-key", "gemini-2.5-flash", mockFetch, 0);
+    const result = await adapter.translate({ lyrics, targetLang: "id", lookupCandidates: [] });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(result.detectedTitle).toBe("Yellow");
+  });
 });

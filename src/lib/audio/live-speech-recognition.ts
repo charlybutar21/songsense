@@ -103,7 +103,7 @@ export class LiveSpeechRecognitionController {
   public start(lang: MeetingSourceLang): void {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      this.callbacks.onFallbackToAudio("Browser tidak mendukung SpeechRecognition.");
+      this.callbacks.onFallbackToAudio("Browser does not support SpeechRecognition.");
       return;
     }
 
@@ -229,21 +229,21 @@ export class LiveSpeechRecognitionController {
       if (code === "not-allowed") {
         this.stop(false);
         this.callbacks.onError(
-          "Izin mikrofon ditolak. Izinkan akses mikrofon di browser untuk mulai Live Translate.",
+          "Microphone permission denied. Allow microphone access in your browser to start Live Translate.",
         );
         return;
       }
 
       if (code === "audio-capture") {
         this.stop(false);
-        this.callbacks.onError("Perangkat mikrofon tidak ditemukan pada perangkat ini.");
+        this.callbacks.onError("No microphone device was found on this device.");
         return;
       }
 
       // Network / service-not-allowed / language-not-supported -> seamlessly fall back to Gemini Audio.
       this.stop(false);
       this.callbacks.onFallbackToAudio(
-        "Pengenalan suara cepat browser tidak tersedia saat ini, otomatis beralih ke Mode Audio AI.",
+        "Browser live speech recognition is unavailable right now. Switched automatically to Audio AI mode.",
       );
     };
 
@@ -265,7 +265,7 @@ export class LiveSpeechRecognitionController {
     } catch {
       this.stop(false);
       this.callbacks.onFallbackToAudio(
-        "Gagal memulai mode cepat browser, otomatis beralih ke Mode Audio AI.",
+        "Could not start browser live speech mode. Switched automatically to Audio AI mode.",
       );
     }
   }

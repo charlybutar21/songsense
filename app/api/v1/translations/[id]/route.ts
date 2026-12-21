@@ -1,16 +1,16 @@
 import { z } from "zod";
 import { ValidationError } from "@/src/domain/errors/domain-error";
-import { getRequestContext } from "@/src/infrastructure/http/auth-guard";
 import {
   getOrCreateCorrelationId,
   jsonResponse,
   toHistoryDetailDto,
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
+import { getPublicRequestContext } from "@/src/infrastructure/http/request-context";
 
 const updateMetadataBodySchema = z.object({
-  title: z.string({ error: "Judul lagu wajib diisi." }),
-  artist: z.string({ error: "Nama penyanyi wajib diisi." }),
+  title: z.string({ error: "Song title is required." }),
+  artist: z.string({ error: "Artist name is required." }),
   releaseYear: z.number().int().nullable().optional(),
 });
 
@@ -22,10 +22,10 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
     const item = await container.getUserHistoryItem.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       historyId: id,
     });
 
@@ -39,19 +39,19 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
 
     let rawJson: unknown;
     try {
       rawJson = await request.json();
     } catch {
-      throw new ValidationError("Body permintaan harus berupa JSON yang valid.");
+      throw new ValidationError("Request body must be valid JSON.");
     }
 
     const parsed = updateMetadataBodySchema.parse(rawJson);
     const updated = await container.updateHistoryMetadata.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       historyId: id,
       title: parsed.title,
       artist: parsed.artist,
@@ -68,11 +68,11 @@ export async function DELETE(request: Request, context: RouteContext): Promise<R
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
 
     await container.deleteHistoryItem.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       historyId: id,
     });
 

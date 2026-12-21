@@ -3,26 +3,17 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPlatformProxy } from "wrangler";
-import { NotFoundError } from "@/src/domain/errors/domain-error";
+import { PUBLIC_WORKSPACE_ID } from "@/src/domain/entities/workspace";
 import type { LyricTranslatorPort } from "@/src/domain/ports";
 import { createAppContainer } from "@/src/infrastructure/container";
 
-function extractCookieHeader(response: Response): string {
-  const getSetCookie = (response.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie;
-  const cookies = typeof getSetCookie === "function"
-    ? getSetCookie.call(response.headers)
-    : [response.headers.get("set-cookie")].filter((c): c is string => Boolean(c));
-
-  return cookies.map((cookie) => cookie.split(";")[0]).join("; ");
-}
-
-describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history isolation", () => {
+describe("Cloudflare D1 integration: public shared lyrics library, deduplication, sorting & soft-delete", () => {
   let tempPersistDir: string;
   let disposeProxy: (() => Promise<void>) | undefined;
   let d1: D1Database;
 
   beforeAll(async () => {
-    tempPersistDir = await fs.mkdtemp(path.join(os.tmpdir(), "songsense-d1-test-"));
+    tempPersistDir = await fs.mkdtemp(path.join(os.tmpdir(), "voicesense-d1-lyrics-"));
     const proxy = await getPlatformProxy<{ DB: D1Database }>({
       configPath: path.resolve(import.meta.dirname, "../../wrangler.jsonc"),
       persist: { path: tempPersistDir },
@@ -63,108 +54,52 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
     }
   });
 
-  it("registers & authenticates multiple users via Better Auth and enforces tenant isolation & shared catalog dedup on real D1", async () => {
+  it("publishes translations to the shared public library with deduplication, multi-sort pagination & soft delete on real D1", async () => {
     const stubTranslator: LyricTranslatorPort = {
-      translate: vi.fn().mockResolvedValue({
-        detectedTitle: "Fix You",
-        detectedArtist: "Coldplay",
-        detectedReleaseYear: 2005,
-        detectionConfidence: "high",
-        lines: [
-          { lineNo: 1, translation: "Cahaya akan menuntunmu pulang" },
-          { lineNo: 2, translation: "Dan menghangatkan tulang-tulangmu" },
-        ],
-        songMeaning: {
-          summary: "Lagu tentang menemani dan menguatkan orang tercinta melewati duka.",
-          themes: ["Harapan", "Empati"],
-          emotionalTone: "Hangat dan mengharukan",
-        },
-        modelUsed: "gemini-2.5-flash",
-      }),
+      translate: vi
+        .fn()
+        .mockResolvedValueOnce({
+          detectedTitle: "Fix You",
+          detectedArtist: "Coldplay",
+          detectedReleaseYear: 2005,
+          detectionConfidence: "high",
+          lines: [
+            { lineNo: 1, translation: "Cahaya akan menuntunmu pulang" },
+            { lineNo: 2, translation: "Dan menghangatkan tulang-tulangmu" },
+          ],
+          songMeaning: {
+            summary: "Lagu tentang menemani dan menguatkan orang tercinta melewati duka.",
+            themes: ["Harapan", "Empati"],
+            emotionalTone: "Hangat",
+          },
+          modelUsed: "gemini-2.5-flash",
+        })
+        .mockResolvedValueOnce({
+          detectedTitle: "Dancing Queen",
+          detectedArtist: "ABBA",
+          detectedReleaseYear: 1976,
+          detectionConfidence: "high",
+          lines: [
+            { lineNo: 1, translation: "Kamu bisa menari" },
+            { lineNo: 2, translation: "Kamu bisa bergembira" },
+          ],
+          songMeaning: {
+            summary: "Perayaan kebebasan dan keceriaan masa muda.",
+            themes: ["Kebebasan", "Kegembiraan"],
+            emotionalTone: "Ceria",
+          },
+          modelUsed: "gemini-2.5-flash",
+        }),
     };
 
-    const container = createAppContainer(
-      {
-        DB: d1,
-        BETTER_AUTH_SECRET: "integration-test-secret-with-more-than-32-characters",
-        BETTER_AUTH_URL: "http://localhost:5173",
-      },
-      { translator: stubTranslator },
-    );
+    const container = createAppContainer({ DB: d1 }, { translator: stubTranslator });
 
-    // 1. Register User A via Better Auth HTTP handler
-    const signUpARes = await container.auth.handler(
-      new Request("http://localhost:5173/api/auth/sign-up/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Raka Pratama",
-          email: "raka@example.test",
-          password: "StrongPassword123!",
-        }),
-      }),
-    );
-
-    expect(signUpARes.status).toBe(200);
-    const setCookieA = signUpARes.headers.get("set-cookie") ?? "";
-    expect(setCookieA.toLowerCase()).toContain("httponly");
-
-    const cookieHeaderA = extractCookieHeader(signUpARes);
-    const userA = await container.authSession.getSessionUser(
-      new Headers({ cookie: cookieHeaderA }),
-    );
-    expect(userA).not.toBeNull();
-    expect(userA?.email).toBe("raka@example.test");
-
-    // 2. Verify sign-in fails with wrong password and succeeds with right password (WebCrypto PBKDF2)
-    const badLogin = await container.auth.handler(
-      new Request("http://localhost:5173/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "raka@example.test",
-          password: "WrongPassword999!",
-        }),
-      }),
-    );
-    expect(badLogin.status).toBeGreaterThanOrEqual(400);
-
-    const goodLogin = await container.auth.handler(
-      new Request("http://localhost:5173/api/auth/sign-in/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: "raka@example.test",
-          password: "StrongPassword123!",
-        }),
-      }),
-    );
-    expect(goodLogin.status).toBe(200);
-
-    // 3. Register User B
-    const signUpBRes = await container.auth.handler(
-      new Request("http://localhost:5173/api/auth/sign-up/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: "Nadia Putri",
-          email: "nadia@example.test",
-          password: "AnotherStrongPassword123!",
-        }),
-      }),
-    );
-    expect(signUpBRes.status).toBe(200);
-    const userB = await container.authSession.getSessionUser(
-      new Headers({ cookie: extractCookieHeader(signUpBRes) }),
-    );
-    expect(userB).not.toBeNull();
-
-    // 4. User A translates lyrics -> stored in real D1 catalog & user_histories
-    const lyrics = "Lights will guide you home\nAnd ignite your bones";
+    // 1. Visitor A translates "Fix You" -> stored in shared public library
     const resultA = await container.translateLyrics.execute({
-      userId: userA!.id,
-      rawLyrics: lyrics,
-      idempotencyKey: "d1-idem-a-1",
+      userId: PUBLIC_WORKSPACE_ID,
+      rawLyrics: "Lights will guide you home\nAnd ignite your bones",
+      idempotencyKey: "pub-idem-1",
+      rateLimitScope: "ip_visitor_a",
     });
 
     expect(resultA.created).toBe(true);
@@ -173,77 +108,72 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
     expect(resultA.item.releaseYear).toBe(2005);
     expect(stubTranslator.translate).toHaveBeenCalledTimes(1);
 
-    // 5. User B submits identical lyrics -> shared D1 catalog hit (0 extra AI calls!)
+    // 2. Visitor B submits identical lyrics -> shared catalog hit (0 extra AI calls!)
     const resultB = await container.translateLyrics.execute({
-      userId: userB!.id,
+      userId: PUBLIC_WORKSPACE_ID,
       rawLyrics: "  LIGHTS WILL GUIDE YOU HOME\r\nand ignite your bones ",
-      idempotencyKey: "d1-idem-b-1",
+      idempotencyKey: "pub-idem-2",
+      rateLimitScope: "ip_visitor_b",
     });
 
     expect(resultB.created).toBe(false);
     expect(resultB.item.fromCache).toBe(true);
-    expect(resultB.item.translationId).toBe(resultA.item.translationId);
-    expect(resultB.item.id).not.toBe(resultA.item.id);
+    expect(resultB.item.id).toBe(resultA.item.id);
     expect(stubTranslator.translate).toHaveBeenCalledTimes(1);
 
-    // 6. Search, sort, totalCount & list isolation
-    const listA = await container.listUserHistory.execute({
-      userId: userA!.id,
-      query: "coldplay",
-      sort: "artist_asc",
-      limit: 10,
+    // 3. Add second song by ABBA to verify server-side sorting & pagination
+    const resultAbba = await container.translateLyrics.execute({
+      userId: PUBLIC_WORKSPACE_ID,
+      rawLyrics: "You can dance\nYou can jive",
+      idempotencyKey: "pub-idem-3",
+      rateLimitScope: "ip_visitor_b",
     });
-    expect(listA.items).toHaveLength(1);
-    expect(listA.totalCount).toBe(1);
-    expect(listA.nextCursor).toBeNull();
-    expect(listA.items[0]?.id).toBe(resultA.item.id);
+    expect(resultAbba.item.artist).toBe("ABBA");
 
-    // 7. Anti-IDOR on real D1: User A cannot read, edit, or delete User B's history
-    await expect(
-      container.getUserHistoryItem.execute({ userId: userA!.id, historyId: resultB.item.id }),
-    ).rejects.toThrow(NotFoundError);
+    // 4. Server-side artist_asc sort puts ABBA before Coldplay with accurate totalCount & offset cursor
+    const page1 = await container.listUserHistory.execute({
+      userId: PUBLIC_WORKSPACE_ID,
+      sort: "artist_asc",
+      limit: 1,
+    });
+    expect(page1.totalCount).toBe(2);
+    expect(page1.items).toHaveLength(1);
+    expect(page1.items[0]?.artist).toBe("ABBA");
+    expect(page1.nextCursor).toBe("offset:1");
 
-    await expect(
-      container.updateHistoryMetadata.execute({
-        userId: userA!.id,
-        historyId: resultB.item.id,
-        title: "Unauthorized Edit",
-        artist: "Nobody",
-      }),
-    ).rejects.toThrow(NotFoundError);
+    const page2 = await container.listUserHistory.execute({
+      userId: PUBLIC_WORKSPACE_ID,
+      sort: "artist_asc",
+      cursor: page1.nextCursor!,
+      limit: 1,
+    });
+    expect(page2.items).toHaveLength(1);
+    expect(page2.items[0]?.artist).toBe("Coldplay");
+    expect(page2.nextCursor).toBeNull();
 
-    await expect(
-      container.deleteHistoryItem.execute({ userId: userA!.id, historyId: resultB.item.id }),
-    ).rejects.toThrow(NotFoundError);
-
-    // 8. User A custom edit does not mutate User B's view
-    const editedA = await container.updateHistoryMetadata.execute({
-      userId: userA!.id,
+    // 5. Metadata edit updates shared library entry cleanly
+    const edited = await container.updateHistoryMetadata.execute({
+      userId: PUBLIC_WORKSPACE_ID,
       historyId: resultA.item.id,
       title: "Fix You (Live)",
       artist: "Coldplay",
       releaseYear: 2006,
     });
-    expect(editedA.title).toBe("Fix You (Live)");
-    expect(editedA.releaseYear).toBe(2006);
-    expect(editedA.confidence).toBe("manual");
+    expect(edited.title).toBe("Fix You (Live)");
+    expect(edited.releaseYear).toBe(2006);
+    expect(edited.confidence).toBe("manual");
 
-    const fetchedB = await container.getUserHistoryItem.execute({
-      userId: userB!.id,
-      historyId: resultB.item.id,
-    });
-    expect(fetchedB.title).toBe("Fix You");
-    expect(fetchedB.releaseYear).toBe(2005);
-    expect(fetchedB.confidence).toBe("high");
-
-    // 9. Soft delete hides row from active queries while preserving record in D1
+    // 6. Soft delete hides row from public library while preserving record in D1
     await container.deleteHistoryItem.execute({
-      userId: userA!.id,
+      userId: PUBLIC_WORKSPACE_ID,
       historyId: resultA.item.id,
     });
 
-    const listAAfterDelete = await container.listUserHistory.execute({ userId: userA!.id });
-    expect(listAAfterDelete.items).toHaveLength(0);
+    const listAfterDelete = await container.listUserHistory.execute({
+      userId: PUBLIC_WORKSPACE_ID,
+    });
+    expect(listAfterDelete.totalCount).toBe(1);
+    expect(listAfterDelete.items).toHaveLength(1);
 
     const rawRow = await d1
       .prepare("SELECT deleted_at FROM user_histories WHERE id = ?")

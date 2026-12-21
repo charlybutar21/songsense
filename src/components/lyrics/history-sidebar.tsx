@@ -50,9 +50,9 @@ interface HistorySidebarProps {
 
 function formatShortDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
+    return new Intl.DateTimeFormat("en-US", {
       month: "short",
+      day: "numeric",
     })
       .format(new Date(iso))
       .toUpperCase();
@@ -176,8 +176,8 @@ export function HistorySidebar({
               <span className="truncate text-[0.72rem] text-[var(--muted)]">
                 {hideArtist
                   ? item.releaseYear
-                    ? `Rilis ${item.releaseYear}`
-                    : `${item.lineCount} baris`
+                    ? `Released ${item.releaseYear}`
+                    : `${item.lineCount} lines`
                   : `${item.artist}${item.releaseYear ? ` · ${item.releaseYear}` : ""}`}
               </span>
               <span className="font-mono-meta shrink-0 text-[0.6rem] text-[var(--muted)]">
@@ -192,16 +192,15 @@ export function HistorySidebar({
 
   const content = (
     <div className="flex h-full flex-col bg-[var(--paper-elevated)]">
-      {/* Header */}
       <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-4">
         <div>
           <p className="font-mono-meta text-[0.68rem] tracking-[0.06em] text-[var(--muted)] uppercase">
-            Arsip Riwayat
+            Lyrics Library
           </p>
           <p className="mt-0.5 text-xs text-[var(--muted)]">
             {effectiveTotal > items.length
-              ? `${items.length} dari ${effectiveTotal} lagu`
-              : `${effectiveTotal} lagu tersimpan`}
+              ? `Showing ${items.length} of ${effectiveTotal} songs`
+              : `${effectiveTotal} ${effectiveTotal === 1 ? "song" : "songs"}`}
           </p>
         </div>
 
@@ -212,18 +211,18 @@ export function HistorySidebar({
               onCreateNew();
               onCloseMobile();
             }}
-            aria-label="Buat terjemahan baru"
+            aria-label="New song translation"
             className="pill-primary min-h-9 px-3.5 py-1.5 text-xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Baru</span>
+            <span>New</span>
           </button>
 
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
-            aria-label="Tutup panel riwayat"
+            aria-label="Close library panel"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -231,10 +230,9 @@ export function HistorySidebar({
         </div>
       </div>
 
-      {/* Search + View Mode + Sort Controls */}
       <div className="space-y-2.5 border-b border-[var(--line)] p-3.5">
         <label htmlFor="history-search-input" className="sr-only">
-          Cari judul, penyanyi, atau potongan lirik
+          Search title, artist, or lyrics
         </label>
         <div className="relative">
           <Search
@@ -246,7 +244,7 @@ export function HistorySidebar({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari judul, penyanyi, lirik..."
+            placeholder="Search title, artist, lyrics..."
             className="min-h-10 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
@@ -254,14 +252,14 @@ export function HistorySidebar({
         <div className="flex items-center gap-2">
           <div
             role="group"
-            aria-label="Tampilan daftar lagu"
+            aria-label="Library view mode"
             className="inline-flex shrink-0 rounded border border-[var(--line-strong)] bg-[var(--paper)] p-0.5"
           >
             <button
               type="button"
               onClick={() => onViewModeChange("grouped")}
               aria-pressed={viewMode === "grouped"}
-              title="Kelompokkan per penyanyi"
+              title="Group by artist"
               className={`inline-flex min-h-8 items-center gap-1 rounded-sm px-2 text-[0.7rem] font-semibold transition-colors ${
                 viewMode === "grouped"
                   ? "bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -269,13 +267,13 @@ export function HistorySidebar({
               }`}
             >
               <Users className="h-3 w-3" aria-hidden="true" />
-              <span>Penyanyi</span>
+              <span>By Artist</span>
             </button>
             <button
               type="button"
               onClick={() => onViewModeChange("list")}
               aria-pressed={viewMode === "list"}
-              title="Daftar datar"
+              title="Flat list"
               className={`inline-flex min-h-8 items-center gap-1 rounded-sm px-2 text-[0.7rem] font-semibold transition-colors ${
                 viewMode === "list"
                   ? "bg-[var(--accent-soft)] text-[var(--accent)]"
@@ -283,13 +281,13 @@ export function HistorySidebar({
               }`}
             >
               <List className="h-3 w-3" aria-hidden="true" />
-              <span>Daftar</span>
+              <span>List</span>
             </button>
           </div>
 
           <div className="relative min-w-0 flex-1">
             <label htmlFor="history-sort-select" className="sr-only">
-              Urutkan riwayat lagu
+              Sort songs
             </label>
             <ArrowUpDown
               className="pointer-events-none absolute top-1/2 left-2.5 h-3 w-3 -translate-y-1/2 text-[var(--muted)]"
@@ -312,20 +310,19 @@ export function HistorySidebar({
 
         {viewMode === "grouped" && artistGroups.length > 1 && !isSearching ? (
           <div className="flex items-center justify-between pt-0.5 text-[0.68rem] text-[var(--muted)]">
-            <span className="font-mono-meta">{artistGroups.length} penyanyi</span>
+            <span className="font-mono-meta">{artistGroups.length} artists</span>
             <button
               type="button"
               onClick={handleToggleAllGroups}
               className="font-semibold text-[var(--accent)] hover:underline"
             >
-              {allGroupsExpanded ? "Tutup semua" : "Buka semua"}
+              {allGroupsExpanded ? "Collapse all" : "Expand all"}
             </button>
           </div>
         ) : null}
       </div>
 
-      {/* List / Artist Groups */}
-      <nav aria-label="Daftar riwayat terjemahan" className="flex-1 overflow-y-auto px-3 py-2.5">
+      <nav aria-label="Translated songs library" className="flex-1 overflow-y-auto px-3 py-2.5">
         {errorMessage ? (
           <div
             role="alert"
@@ -333,7 +330,7 @@ export function HistorySidebar({
           >
             <p>{errorMessage}</p>
             <button type="button" onClick={onRetryLoad} className="mt-2 font-semibold underline">
-              Coba muat ulang
+              Retry
             </button>
           </div>
         ) : isLoading && items.length === 0 ? (
@@ -341,12 +338,12 @@ export function HistorySidebar({
         ) : items.length === 0 ? (
           <div className="px-2 py-8">
             <p className="font-editorial text-base text-[var(--ink)]">
-              {isSearching ? "Tidak ada lagu yang cocok" : "Arsip masih kosong"}
+              {isSearching ? "No matching songs" : "Library is empty"}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               {isSearching
-                ? "Coba kata kunci judul atau nama penyanyi lain."
-                : "Tempel lirik lagu pertamamu dan setiap hasil terjemahan akan otomatis tercatat di sini."}
+                ? "Try a different title, artist, or lyric keyword."
+                : "Paste your first song lyrics to publish them to this shared library."}
             </p>
           </div>
         ) : viewMode === "list" ? (
@@ -367,7 +364,7 @@ export function HistorySidebar({
               return (
                 <section
                   key={group.artistKey}
-                  aria-label={`Penyanyi ${group.artistLabel}`}
+                  aria-label={`Artist ${group.artistLabel}`}
                   className="rounded border border-[var(--line)]/80 bg-[var(--paper)]/45"
                 >
                   <button
@@ -417,7 +414,7 @@ export function HistorySidebar({
                           }
                           className="mt-1 w-full rounded py-1.5 text-center text-[0.7rem] font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]"
                         >
-                          +{hiddenInGroup} lagu lainnya dari {group.artistLabel}
+                          +{hiddenInGroup} more from {group.artistLabel}
                         </button>
                       ) : null}
                     </div>
@@ -435,15 +432,14 @@ export function HistorySidebar({
             onClick={onLoadMore}
             className="mt-3 min-h-10 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-center text-xs font-semibold text-[var(--accent)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] disabled:opacity-55"
           >
-            {isLoading ? "Memuat..." : `Muat ${nextBatchSize} lagu lagi`}
+            {isLoading ? "Loading..." : `Load ${nextBatchSize} more`}
           </button>
         ) : null}
       </nav>
 
-      {/* Footer: Display Limit Rules */}
       <div className="flex items-center justify-between gap-2 border-t border-[var(--line)] bg-[var(--paper-elevated)] px-3.5 py-2.5 text-[0.68rem] text-[var(--muted)]">
-        <span className="font-mono-meta">Per halaman</span>
-        <div role="group" aria-label="Jumlah lagu per halaman" className="flex items-center gap-1">
+        <span className="font-mono-meta">Per page</span>
+        <div role="group" aria-label="Items per page" className="flex items-center gap-1">
           {HISTORY_PAGE_SIZE_OPTIONS.map((size) => (
             <button
               key={size}
@@ -474,13 +470,13 @@ export function HistorySidebar({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Riwayat terjemahan lagu"
+          aria-label="Lyrics library"
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div className="w-80 max-w-[85vw] border-r border-[var(--line)]">{content}</div>
           <button
             type="button"
-            aria-label="Tutup riwayat"
+            aria-label="Close library"
             onClick={onCloseMobile}
             className="flex-1 bg-black/45"
           />

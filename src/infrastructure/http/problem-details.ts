@@ -74,9 +74,9 @@ export function toProblemResponse(
 
     const body: ProblemDetailsBody = {
       type: "https://voicesense.charlymicolas21.workers.dev/problems/validation_error",
-      title: "Input tidak valid",
+      title: "Invalid input",
       status: 400,
-      detail: "Beberapa data permintaan tidak memenuhi format yang diharapkan.",
+      detail: "Some request fields do not match the expected format.",
       code: "VALIDATION_ERROR",
       instance: pathname,
       correlationId,
@@ -100,9 +100,9 @@ export function toProblemResponse(
 
   const fallbackBody: ProblemDetailsBody = {
     type: "https://voicesense.charlymicolas21.workers.dev/problems/internal_error",
-    title: "Terjadi kesalahan internal",
+    title: "Internal server error",
     status: 500,
-    detail: "Terjadi kendala saat memproses permintaan. Silakan coba beberapa saat lagi.",
+    detail: "Something went wrong while processing your request. Please try again.",
     code: "INTERNAL_ERROR",
     instance: pathname,
     correlationId,

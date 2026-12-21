@@ -53,7 +53,7 @@ describe("alignTranslatedLines & plain-text formatter", () => {
 
     expect(plainText).toContain("Yellow - Coldplay (2000)");
     expect(plainText).toContain("Look at the stars\nLihatlah bintang-bintang itu");
-    expect(plainText).toContain("Makna Keseluruhan Cerita Lagu:\nLagu tentang kekaguman");
+    expect(plainText).toContain("Overall Song Meaning:\nLagu tentang kekaguman");
   });
 
   it("throws LineAlignmentError listing missing line numbers when AI skips a line", async () => {

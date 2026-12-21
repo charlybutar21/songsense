@@ -32,7 +32,7 @@ export class NormalizedLyrics {
 
   public static async create(rawInput: string): Promise<NormalizedLyrics> {
     if (typeof rawInput !== "string") {
-      throw new ValidationError("Lirik lagu harus berupa teks.");
+      throw new ValidationError("Lyrics must be provided as text.");
     }
 
     const sanitized = rawInput
@@ -41,16 +41,16 @@ export class NormalizedLyrics {
       .trim();
 
     if (sanitized.length === 0) {
-      throw new ValidationError("Silakan tempel lirik lagu terlebih dahulu.", {
-        rawLyrics: "Lirik tidak boleh kosong.",
+      throw new ValidationError("Please paste song lyrics first.", {
+        rawLyrics: "Lyrics cannot be empty.",
       });
     }
 
     if (sanitized.length > LYRICS_LIMITS.MAX_RAW_CHARS) {
       throw new ValidationError(
-        `Lirik terlalu panjang (maksimal ${LYRICS_LIMITS.MAX_RAW_CHARS.toLocaleString("id-ID")} karakter).`,
+        `Lyrics exceed the ${LYRICS_LIMITS.MAX_RAW_CHARS.toLocaleString("en-US")} character limit.`,
         {
-          rawLyrics: `Maksimal ${LYRICS_LIMITS.MAX_RAW_CHARS} karakter.`,
+          rawLyrics: `Maximum ${LYRICS_LIMITS.MAX_RAW_CHARS} characters.`,
         },
       );
     }
@@ -96,18 +96,18 @@ export class NormalizedLyrics {
 
     if (lyricCount < LYRICS_LIMITS.MIN_LYRIC_LINES) {
       throw new ValidationError(
-        `Masukkan minimal ${LYRICS_LIMITS.MIN_LYRIC_LINES} baris lirik lagu agar konteks dan terjemahan akurat.`,
+        `Please enter at least ${LYRICS_LIMITS.MIN_LYRIC_LINES} lines of lyrics for accurate translation and context.`,
         {
-          rawLyrics: `Minimal ${LYRICS_LIMITS.MIN_LYRIC_LINES} baris lirik.`,
+          rawLyrics: `Minimum ${LYRICS_LIMITS.MIN_LYRIC_LINES} lyric lines.`,
         },
       );
     }
 
     if (lyricCount > LYRICS_LIMITS.MAX_LYRIC_LINES) {
       throw new ValidationError(
-        `Jumlah baris lirik melebihi batas (${LYRICS_LIMITS.MAX_LYRIC_LINES} baris).`,
+        `Lyrics exceed the maximum of ${LYRICS_LIMITS.MAX_LYRIC_LINES} lines.`,
         {
-          rawLyrics: `Maksimal ${LYRICS_LIMITS.MAX_LYRIC_LINES} baris lirik.`,
+          rawLyrics: `Maximum ${LYRICS_LIMITS.MAX_LYRIC_LINES} lyric lines.`,
         },
       );
     }

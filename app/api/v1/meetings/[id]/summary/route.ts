@@ -1,4 +1,3 @@
-import { getRequestContext } from "@/src/infrastructure/http/auth-guard";
 import { logStructured } from "@/src/infrastructure/http/logger";
 import { toMeetingSessionDetailDto } from "@/src/infrastructure/http/meeting-dtos";
 import {
@@ -6,6 +5,7 @@ import {
   jsonResponse,
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
+import { getPublicRequestContext } from "@/src/infrastructure/http/request-context";
 
 interface RouteContext {
   readonly params: Promise<{ readonly id: string }>;
@@ -16,17 +16,19 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   const startedAt = Date.now();
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId, clientRateLimitScope } =
+      await getPublicRequestContext(request);
     const { id } = await context.params;
 
     const updated = await container.summarizeMeeting.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       sessionId: id,
+      rateLimitScope: clientRateLimitScope,
     });
 
-    logStructured("info", "Meeting summary generated", {
+    logStructured("info", "Live Translate summary generated", {
       correlationId,
-      userId: user.id,
+      clientScope: clientRateLimitScope,
       sessionId: id,
       segmentCount: updated.segmentCount,
       durationMs: Date.now() - startedAt,

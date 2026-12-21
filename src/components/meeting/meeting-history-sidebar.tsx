@@ -24,9 +24,9 @@ interface MeetingHistorySidebarProps {
 
 function formatShortDate(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
-      day: "numeric",
+    return new Intl.DateTimeFormat("en-US", {
       month: "short",
+      day: "numeric",
     })
       .format(new Date(iso))
       .toUpperCase();
@@ -71,9 +71,11 @@ export function MeetingHistorySidebar({
       <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-4">
         <div>
           <p className="font-mono-meta text-[0.68rem] tracking-[0.06em] text-[var(--muted)] uppercase">
-            Arsip Live Translate
+            Live Archive
           </p>
-          <p className="mt-0.5 text-xs text-[var(--muted)]">{items.length} sesi tersimpan</p>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">
+            {items.length} {items.length === 1 ? "session" : "sessions"}
+          </p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -83,18 +85,18 @@ export function MeetingHistorySidebar({
               onCreateNew();
               onCloseMobile();
             }}
-            aria-label="Buat sesi Live Translate baru"
+            aria-label="New Live Translate session"
             className="pill-primary min-h-9 px-3.5 py-1.5 text-xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sesi Baru</span>
+            <span>New</span>
           </button>
 
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
-            aria-label="Tutup panel arsip Live Translate"
+            aria-label="Close Live Archive"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -104,7 +106,7 @@ export function MeetingHistorySidebar({
 
       <div className="border-b border-[var(--line)] p-3.5">
         <label htmlFor="meeting-search-input" className="sr-only">
-          Cari judul sesi Live Translate
+          Search Live Translate sessions
         </label>
         <div className="relative">
           <Search
@@ -116,13 +118,13 @@ export function MeetingHistorySidebar({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari judul sesi..."
+            placeholder="Search sessions..."
             className="min-h-10 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
       </div>
 
-      <nav aria-label="Daftar sesi Live Translate" className="flex-1 overflow-y-auto px-3 py-3">
+      <nav aria-label="Live Translate sessions" className="flex-1 overflow-y-auto px-3 py-3">
         {errorMessage ? (
           <div
             role="alert"
@@ -130,7 +132,7 @@ export function MeetingHistorySidebar({
           >
             <p>{errorMessage}</p>
             <button type="button" onClick={onRetryLoad} className="mt-2 font-semibold underline">
-              Coba muat ulang
+              Retry
             </button>
           </div>
         ) : isLoading && items.length === 0 ? (
@@ -138,12 +140,12 @@ export function MeetingHistorySidebar({
         ) : items.length === 0 ? (
           <div className="px-2 py-8">
             <p className="font-editorial text-base text-[var(--ink)]">
-              {searchQuery.trim() ? "Sesi tidak ditemukan" : "Belum ada arsip Live Translate"}
+              {searchQuery.trim() ? "No matching sessions" : "No sessions yet"}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               {searchQuery.trim()
-                ? "Coba kata kunci judul sesi yang lain."
-                : "Tekan Mulai Mendengarkan untuk langsung membuat sesi baru dan menyimpan transkrip otomatis di sini."}
+                ? "Try a different session title keyword."
+                : "Click Start Listening to create a new session and save transcripts here automatically."}
             </p>
           </div>
         ) : (
@@ -185,7 +187,7 @@ export function MeetingHistorySidebar({
                         {item.hasSummary ? (
                           <Sparkles
                             className="h-3 w-3 shrink-0 text-[var(--accent)]"
-                            aria-label="Memiliki ringkasan AI"
+                            aria-label="Has AI summary"
                           />
                         ) : null}
                       </div>
@@ -193,7 +195,8 @@ export function MeetingHistorySidebar({
                         <span className="truncate text-xs text-[var(--muted)]">
                           {getLanguageDisplayName(item.sourceLang)}{" "}
                           {item.directionMode === "two_way" ? "↔" : "→"}{" "}
-                          {getLanguageDisplayName(item.targetLang)} · {item.segmentCount} ucapan
+                          {getLanguageDisplayName(item.targetLang)} · {item.segmentCount}{" "}
+                          {item.segmentCount === 1 ? "line" : "lines"}
                         </span>
                         <span className="font-mono-meta shrink-0 text-[0.62rem] text-[var(--muted)]">
                           {formatShortDate(item.updatedAt)}
@@ -213,7 +216,7 @@ export function MeetingHistorySidebar({
             onClick={onLoadMore}
             className="editorial-underline mt-4 min-h-10 w-full text-center text-xs font-semibold text-[var(--accent)]"
           >
-            Muat lebih banyak
+            Load more
           </button>
         ) : null}
       </nav>
@@ -230,13 +233,13 @@ export function MeetingHistorySidebar({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Arsip sesi Live Translate"
+          aria-label="Live Translate archive"
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div className="w-80 max-w-[85vw] border-r border-[var(--line)]">{content}</div>
           <button
             type="button"
-            aria-label="Tutup arsip Live Translate"
+            aria-label="Close archive"
             onClick={onCloseMobile}
             className="flex-1 bg-black/45"
           />

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { ValidationError } from "@/src/domain/errors/domain-error";
-import { getRequestContext } from "@/src/infrastructure/http/auth-guard";
 import { logStructured } from "@/src/infrastructure/http/logger";
 import {
   toMeetingSessionDetailDto,
@@ -11,6 +10,7 @@ import {
   jsonResponse,
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
+import { getPublicRequestContext } from "@/src/infrastructure/http/request-context";
 
 const createMeetingBodySchema = z.object({
   title: z.string().optional(),
@@ -23,7 +23,7 @@ export async function GET(request: Request): Promise<Response> {
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const url = new URL(request.url);
     const query = url.searchParams.get("q") ?? undefined;
     const cursor = url.searchParams.get("cursor") ?? undefined;
@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
     const limit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined;
 
     const page = await container.listMeetingSessions.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       query,
       cursor,
       limit: Number.isFinite(limit) ? limit : undefined,
@@ -54,7 +54,7 @@ export async function POST(request: Request): Promise<Response> {
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
 
     let rawJson: unknown = {};
     const contentLength = request.headers.get("content-length");
@@ -62,22 +62,21 @@ export async function POST(request: Request): Promise<Response> {
       try {
         rawJson = await request.json();
       } catch {
-        throw new ValidationError("Body permintaan harus berupa JSON yang valid.");
+        throw new ValidationError("Request body must be valid JSON.");
       }
     }
 
     const parsed = createMeetingBodySchema.parse(rawJson);
     const session = await container.createMeetingSession.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       title: parsed.title,
       sourceLang: parsed.sourceLang,
       targetLang: parsed.targetLang,
       directionMode: parsed.directionMode,
     });
 
-    logStructured("info", "Meeting session created", {
+    logStructured("info", "Live Translate session created", {
       correlationId,
-      userId: user.id,
       sessionId: session.id,
       sourceLang: session.sourceLang,
       targetLang: session.targetLang,

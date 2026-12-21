@@ -103,7 +103,7 @@ jobs:
         run: |
           curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/api/health/ready" | grep -q '"status":"ready"'
           curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/icon.svg" | grep -q '>VS<'
-          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/login" | grep -q 'VoiceSense'
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/" | grep -q 'VoiceSense'
 
       - name: Automatic Worker Rollback on Smoke Test Failure
         if: failure() && steps.check_secrets.outputs.configured == 'true' && steps.smoke_test.outcome == 'failure'

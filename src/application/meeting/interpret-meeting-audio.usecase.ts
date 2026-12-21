@@ -31,6 +31,7 @@ export interface InterpretMeetingAudioInput {
   readonly targetLang?: MeetingTargetLang;
   readonly directionMode?: MeetingDirectionMode;
   readonly idempotencyKey?: string | null;
+  readonly rateLimitScope?: string;
 }
 
 export interface InterpretMeetingAudioOutput {
@@ -61,28 +62,28 @@ export class InterpretMeetingAudioUseCase {
 
     if (isTextMode) {
       if (cleanedTranscript.length > 2_000) {
-        throw new ValidationError("Teks ucapan terlalu panjang.", {
-          transcriptText: "Maksimal 2000 karakter per segmen.",
+        throw new ValidationError("Transcript text is too long.", {
+          transcriptText: "Maximum 2,000 characters per segment.",
         });
       }
     } else {
       normalizedMime = normalizeAudioMimeType(input.mimeType ?? "");
       if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
-        throw new ValidationError("Format audio tidak didukung.", {
-          mimeType: "Gunakan format audio/wav, audio/webm, audio/mp4, atau audio/ogg.",
+        throw new ValidationError("Unsupported audio format.", {
+          mimeType: "Use audio/wav, audio/webm, audio/mp4, or audio/ogg.",
         });
       }
 
       cleanedAudio = input.audioBase64?.trim() ?? "";
       if (cleanedAudio.length < 32) {
-        throw new ValidationError("Data audio kosong atau terlalu pendek.", {
-          audioBase64: "Rekaman suara terlalu singkat untuk diproses.",
+        throw new ValidationError("Audio clip is empty or too short.", {
+          audioBase64: "Recording is too short to process.",
         });
       }
 
       if (cleanedAudio.length > MAX_AUDIO_BASE64_LENGTH) {
-        throw new ValidationError("Ukuran segmen audio melebihi batas maksimum.", {
-          audioBase64: "Potong segmen bicara menjadi maksimal 15 detik.",
+        throw new ValidationError("Audio segment exceeds maximum size.", {
+          audioBase64: "Keep speech segments under 15 seconds.",
         });
       }
     }
@@ -100,7 +101,7 @@ export class InterpretMeetingAudioUseCase {
     ]);
 
     if (!session) {
-      throw new NotFoundError("Sesi Live Translate tidak ditemukan.");
+      throw new NotFoundError("Live Translate session was not found.");
     }
 
     if (existingSegment && existingSegment.sessionId === input.sessionId) {
@@ -113,7 +114,9 @@ export class InterpretMeetingAudioUseCase {
 
     await this.deps.rateLimiter.consumeOrThrow({
       userId: input.userId,
-      action: "live_interpret",
+      action: input.rateLimitScope
+        ? `live_interpret:${input.rateLimitScope}`
+        : "live_interpret",
       maxRequests: 40,
       windowSeconds: 60,
     });

@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoiceSense - Live Translate & Terjemahan Lirik AI",
+  title: "VoiceSense — Live Translate & Song Lyrics AI",
   description:
-    "Asisten AI untuk Live Translate percakapan Mandarin, Bahasa Indonesia, dan English secara otomatis dan cepat, lengkap dengan ringkasan sesi, serta ruang baca terjemahan lirik lagu.",
+    "Public AI workspace for real-time voice translation (Mandarin, Indonesian, English) and a shared library of line-by-line song lyric translations and meanings.",
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     shortcut: [{ url: "/icon.svg", type: "image/svg+xml" }],
@@ -23,7 +23,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="icon" type="image/svg+xml" href="/icon.svg" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

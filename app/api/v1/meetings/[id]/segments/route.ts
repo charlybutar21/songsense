@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { ValidationError } from "@/src/domain/errors/domain-error";
-import { getRequestContext } from "@/src/infrastructure/http/auth-guard";
 import { logStructured } from "@/src/infrastructure/http/logger";
 import { toMeetingSegmentDto } from "@/src/infrastructure/http/meeting-dtos";
 import {
@@ -8,6 +7,7 @@ import {
   jsonResponse,
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
+import { getPublicRequestContext } from "@/src/infrastructure/http/request-context";
 
 const interpretSegmentBodySchema = z
   .object({
@@ -22,7 +22,7 @@ const interpretSegmentBodySchema = z
     directionMode: z.enum(["one_way", "two_way"]).optional(),
   })
   .refine((data) => Boolean(data.audioBase64 || data.transcriptText), {
-    message: "Data audio atau teks ucapan wajib dikirim.",
+    message: "Either audio data or transcript text is required.",
   });
 
 interface RouteContext {
@@ -34,21 +34,22 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
   const startedAt = Date.now();
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId, clientRateLimitScope } =
+      await getPublicRequestContext(request);
     const { id } = await context.params;
 
     let rawJson: unknown;
     try {
       rawJson = await request.json();
     } catch {
-      throw new ValidationError("Body permintaan harus berupa JSON yang valid.");
+      throw new ValidationError("Request body must be valid JSON.");
     }
 
     const parsed = interpretSegmentBodySchema.parse(rawJson);
     const idempotencyKey = request.headers.get("idempotency-key");
 
     const result = await container.interpretMeetingAudio.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       sessionId: id,
       audioBase64: parsed.audioBase64,
       mimeType: parsed.mimeType,
@@ -60,11 +61,12 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
       targetLang: parsed.targetLang,
       directionMode: parsed.directionMode,
       idempotencyKey,
+      rateLimitScope: clientRateLimitScope,
     });
 
     logStructured("info", "Live translate segment processed", {
       correlationId,
-      userId: user.id,
+      clientScope: clientRateLimitScope,
       sessionId: id,
       mode: parsed.transcriptText ? "text" : "audio",
       skipped: result.skipped,

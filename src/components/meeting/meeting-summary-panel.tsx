@@ -12,16 +12,16 @@ interface MeetingSummaryPanelProps {
 }
 
 function formatSummaryPlainText(title: string, summary: MeetingSummary): string {
-  const sections: string[] = [`Ringkasan: ${title}`, "", `Ikhtisar:\n${summary.overview}`];
+  const sections: string[] = [`Summary: ${title}`, "", `Overview:\n${summary.overview}`];
 
   if (summary.keyPoints.length > 0) {
-    sections.push("", "Poin Penting:", ...summary.keyPoints.map((p) => `- ${p}`));
+    sections.push("", "Key Points:", ...summary.keyPoints.map((p) => `- ${p}`));
   }
   if (summary.decisions.length > 0) {
-    sections.push("", "Keputusan:", ...summary.decisions.map((d) => `- ${d}`));
+    sections.push("", "Decisions:", ...summary.decisions.map((d) => `- ${d}`));
   }
   if (summary.actionItems.length > 0) {
-    sections.push("", "Tindak Lanjut (Action Items):", ...summary.actionItems.map((a) => `- [ ] ${a}`));
+    sections.push("", "Action Items:", ...summary.actionItems.map((a) => `- [ ] ${a}`));
   }
 
   return sections.join("\n");
@@ -47,14 +47,14 @@ export function MeetingSummaryPanel({
 
   return (
     <section
-      aria-label="Ringkasan AI Live Translate"
+      aria-label="AI Session Summary"
       className="editorial-panel border border-[var(--line)] p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           <h2 className="font-editorial text-lg font-normal tracking-[-0.02em] text-[var(--ink)]">
-            Ringkasan Sesi
+            Session Summary
           </h2>
         </div>
 
@@ -67,12 +67,12 @@ export function MeetingSummaryPanel({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-[var(--success)]" aria-hidden="true" />
-                <span>Tersalin</span>
+                <span>Copied</span>
               </>
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Salin Ringkasan</span>
+                <span>Copy Summary</span>
               </>
             )}
           </button>
@@ -87,7 +87,7 @@ export function MeetingSummaryPanel({
               className={`h-3.5 w-3.5 ${isRegenerating ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            <span>{isRegenerating ? "Memperbarui..." : "Perbarui"}</span>
+            <span>{isRegenerating ? "Updating..." : "Refresh"}</span>
           </button>
         </div>
       </div>
@@ -98,7 +98,7 @@ export function MeetingSummaryPanel({
         {summary.keyPoints.length > 0 ? (
           <div>
             <p className="font-mono-meta text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase">
-              Poin Penting
+              Key Points
             </p>
             <ul className="mt-2 space-y-1.5 text-sm text-[var(--ink)]">
               {summary.keyPoints.map((point, index) => (
@@ -115,7 +115,7 @@ export function MeetingSummaryPanel({
           {summary.decisions.length > 0 ? (
             <div>
               <p className="font-mono-meta text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase">
-                Keputusan
+                Decisions
               </p>
               <ul className="mt-2 space-y-1.5 text-sm text-[var(--ink)]">
                 {summary.decisions.map((decision, index) => (
@@ -131,7 +131,7 @@ export function MeetingSummaryPanel({
           {summary.actionItems.length > 0 ? (
             <div>
               <p className="font-mono-meta text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase">
-                Tindak Lanjut (Action Items)
+                Action Items
               </p>
               <ul className="mt-2 space-y-1.5 text-sm text-[var(--ink)]">
                 {summary.actionItems.map((action, index) => (

@@ -1,4 +1,4 @@
-import { UNKNOWN_ARTIST } from "@/src/domain/entities/translation";
+import { LEGACY_UNKNOWN_ARTIST, UNKNOWN_ARTIST } from "@/src/domain/entities/translation";
 
 export type HistorySortOption = "recent" | "artist_asc" | "title_asc" | "year_desc";
 export type HistoryViewMode = "grouped" | "list";
@@ -8,10 +8,10 @@ export const HISTORY_SORT_OPTIONS: readonly {
   readonly value: HistorySortOption;
   readonly label: string;
 }[] = [
-  { value: "recent", label: "Terbaru" },
-  { value: "artist_asc", label: "Penyanyi (A–Z)" },
-  { value: "title_asc", label: "Judul (A–Z)" },
-  { value: "year_desc", label: "Tahun Rilis" },
+  { value: "recent", label: "Recent" },
+  { value: "artist_asc", label: "Artist (A–Z)" },
+  { value: "title_asc", label: "Title (A–Z)" },
+  { value: "year_desc", label: "Release Year" },
 ];
 
 export const HISTORY_PAGE_SIZE_OPTIONS: readonly HistoryPageSize[] = [10, 20, 50];
@@ -57,7 +57,12 @@ export function normalizeArtistKey(artist: string): {
   readonly isUnknown: boolean;
 } {
   const cleaned = artist.trim().replace(/\s+/g, " ");
-  if (!cleaned || cleaned.toLowerCase() === UNKNOWN_ARTIST.toLowerCase()) {
+  const lowered = cleaned.toLowerCase();
+  if (
+    !cleaned ||
+    lowered === UNKNOWN_ARTIST.toLowerCase() ||
+    lowered === LEGACY_UNKNOWN_ARTIST.toLowerCase()
+  ) {
     return {
       key: "__unknown__",
       label: UNKNOWN_ARTIST,
@@ -65,7 +70,7 @@ export function normalizeArtistKey(artist: string): {
     };
   }
   return {
-    key: cleaned.toLowerCase(),
+    key: lowered,
     label: cleaned,
     isUnknown: false,
   };

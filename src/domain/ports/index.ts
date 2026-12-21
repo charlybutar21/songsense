@@ -103,16 +103,6 @@ export interface RateLimiterPort {
   }): Promise<void>;
 }
 
-export interface AuthenticatedUser {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-}
-
-export interface AuthSessionPort {
-  getSessionUser(headers: Headers): Promise<AuthenticatedUser | null>;
-}
-
 export interface IdGeneratorPort {
   nextId(): string;
 }

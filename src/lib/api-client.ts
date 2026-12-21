@@ -52,56 +52,17 @@ async function parseErrorResponse(response: Response): Promise<never> {
   throw new ApiClientError({
     status: response.status,
     code: payload.code ?? `HTTP_${response.status}`,
-    title: payload.title ?? "Permintaan gagal",
+    title: payload.title ?? "Request failed",
     detail:
       payload.detail ??
       payload.message ??
-      "Terjadi kendala saat menghubungi server. Silakan coba lagi.",
+      "Unable to reach the server right now. Please try again.",
     retryable: payload.retryable ?? response.status >= 500,
     fieldErrors: payload.fieldErrors,
   });
 }
 
 export const apiClient = {
-  async signUp(input: { name: string; email: string; password: string }): Promise<void> {
-    const response = await fetch("/api/auth/sign-up/email", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-
-    if (!response.ok) {
-      await parseErrorResponse(response);
-    }
-  },
-
-  async signIn(input: { email: string; password: string }): Promise<void> {
-    const response = await fetch("/api/auth/sign-in/email", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
-
-    if (!response.ok) {
-      await parseErrorResponse(response);
-    }
-  },
-
-  async signOut(): Promise<void> {
-    const response = await fetch("/api/auth/sign-out", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({}),
-    });
-
-    if (!response.ok) {
-      await parseErrorResponse(response);
-    }
-  },
-
   async listHistory(params?: {
     query?: string;
     cursor?: string;

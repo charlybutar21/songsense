@@ -24,6 +24,7 @@ export interface TranslateLyricsCommand {
   readonly idempotencyKey?: string | null;
   readonly forceRetranslate?: boolean;
   readonly targetLang?: string;
+  readonly rateLimitScope?: string;
 }
 
 export interface TranslateLyricsOutput {
@@ -96,10 +97,12 @@ export class TranslateLyricsUseCase {
       }
     }
 
-    // Only charge per-user rate limit when we actually invoke the external AI provider.
+    // Only charge per-client rate limit when we actually invoke the external AI provider.
     await this.deps.rateLimiter.consumeOrThrow({
       userId: command.userId,
-      action: "translate_lyrics",
+      action: command.rateLimitScope
+        ? `translate_lyrics:${command.rateLimitScope}`
+        : "translate_lyrics",
       maxRequests: MAX_NEW_TRANSLATIONS_PER_HOUR,
       windowSeconds: RATE_LIMIT_WINDOW_SECONDS,
     });

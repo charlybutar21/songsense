@@ -34,7 +34,7 @@ export class D1RateLimiter implements RateLimiterPort {
     const currentCount = rows[0]?.total ?? 0;
     if (currentCount >= params.maxRequests) {
       throw new RateLimitError(
-        `Kamu mencapai batas ${params.maxRequests} terjemahan baru dalam satu jam terakhir untuk menjaga kuota gratis bersama. Lagu yang sudah pernah diterjemahkan tetap dapat dibuka kapan saja.`,
+        `Rate limit reached (${params.maxRequests} AI requests per window) to protect shared free-tier quota. Existing songs and sessions remain freely accessible.`,
         Math.min(params.windowSeconds, 300),
       );
     }

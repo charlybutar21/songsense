@@ -15,7 +15,7 @@ interface TranscriptFeedProps {
 
 function formatTime(iso: string): string {
   try {
-    return new Intl.DateTimeFormat("id-ID", {
+    return new Intl.DateTimeFormat("en-US", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
@@ -29,11 +29,11 @@ function formatTime(iso: string): string {
 function formatSourceLabel(source: MeetingAudioSource): string {
   switch (source) {
     case "tab":
-      return "Audio Tab";
+      return "Tab Audio";
     case "mixed":
       return "Mic + Tab";
     default:
-      return "Mikrofon";
+      return "Microphone";
   }
 }
 
@@ -87,20 +87,20 @@ export function TranscriptFeed({
       <div className="editorial-sheet flex flex-col items-center justify-center px-6 py-14 text-center">
         <p className="font-editorial text-xl font-normal tracking-[-0.02em] text-[var(--ink)]">
           {isListening
-            ? "Sedang mendengarkan percakapan..."
-            : "Transkrip & terjemahan live akan muncul di sini"}
+            ? "Listening for conversation..."
+            : "Live transcript & translations will appear here"}
         </p>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--muted)]">
           {isListening
-            ? "Begitu pembicara mulai berbicara lalu jeda sejenak, VoiceSense otomatis merekam dan menampilkan terjemahannya secara berurutan."
-            : "Pilih sumber audio (Mikrofon untuk ruangan atau Audio Tab untuk Zoom/Google Meet/Teams), pilih pasangan bahasa, lalu klik Mulai Mendengarkan."}
+            ? "Speak naturally — VoiceSense detects each phrase and streams translations in real time."
+            : "Choose an audio source and translation pair above, then click Start Listening."}
         </p>
       </div>
     );
   }
 
   return (
-    <section aria-label="Transkrip terjemahan langsung" aria-live="polite" className="space-y-3.5">
+    <section aria-label="Live translation transcript" aria-live="polite" className="space-y-3.5">
       {segments.map((segment) => {
         const isMandarinOrigin = segment.detectedLang.toLowerCase().startsWith("zh");
         return (
@@ -135,7 +135,7 @@ export function TranscriptFeed({
                 <button
                   type="button"
                   onClick={() => void handleCopySegment(segment)}
-                  aria-label={`Salin ucapan nomor ${segment.sequenceNo}`}
+                  aria-label={`Copy segment #${segment.sequenceNo}`}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   {copiedId === segment.id ? (
@@ -171,7 +171,7 @@ export function TranscriptFeed({
           className="editorial-sheet border-[var(--accent)]/40 bg-[var(--accent-soft)] px-5 py-4 sm:px-6"
         >
           <p className="font-mono-meta text-[0.66rem] tracking-[0.05em] text-[var(--accent)] uppercase">
-            Mendengarkan langsung...
+            Listening live...
           </p>
           <p className="font-editorial mt-1.5 text-base leading-relaxed text-[var(--ink)]">
             {interimText}
@@ -185,7 +185,7 @@ export function TranscriptFeed({
           className="editorial-sheet border-dashed px-5 py-4 sm:px-6 sm:py-5"
         >
           <p className="font-mono-meta text-[0.68rem] tracking-[0.04em] text-[var(--accent)] uppercase">
-            Menerjemahkan {pendingCount} segmen suara...
+            Translating {pendingCount} {pendingCount === 1 ? "segment" : "segments"}...
           </p>
           <div className="mt-3 space-y-2.5">
             <div className="skeleton-bar h-4 w-5/6" />

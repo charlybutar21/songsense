@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { ValidationError } from "@/src/domain/errors/domain-error";
-import { getRequestContext } from "@/src/infrastructure/http/auth-guard";
 import { toMeetingSessionDetailDto } from "@/src/infrastructure/http/meeting-dtos";
 import {
   getOrCreateCorrelationId,
   jsonResponse,
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
+import { getPublicRequestContext } from "@/src/infrastructure/http/request-context";
 
 const updateMeetingBodySchema = z.object({
   title: z.string().optional(),
@@ -23,10 +23,10 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
     const session = await container.getMeetingSession.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       sessionId: id,
     });
 
@@ -40,19 +40,19 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
 
     let rawJson: unknown;
     try {
       rawJson = await request.json();
     } catch {
-      throw new ValidationError("Body permintaan harus berupa JSON yang valid.");
+      throw new ValidationError("Request body must be valid JSON.");
     }
 
     const parsed = updateMeetingBodySchema.parse(rawJson);
     const updated = await container.updateMeetingSession.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       sessionId: id,
       title: parsed.title,
       sourceLang: parsed.sourceLang,
@@ -70,11 +70,11 @@ export async function DELETE(request: Request, context: RouteContext): Promise<R
   const correlationId = getOrCreateCorrelationId(request);
 
   try {
-    const { container, user } = await getRequestContext(request);
+    const { container, workspaceUserId } = await getPublicRequestContext(request);
     const { id } = await context.params;
 
     await container.deleteMeetingSession.execute({
-      userId: user.id,
+      userId: workspaceUserId,
       sessionId: id,
     });
 

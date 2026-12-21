@@ -70,8 +70,9 @@ export interface UserHistoryDetail extends UserHistorySummary {
   readonly fromCache: boolean;
 }
 
-export const UNKNOWN_TITLE = "Judul Tidak Diketahui";
-export const UNKNOWN_ARTIST = "Penyanyi Tidak Diketahui";
+export const UNKNOWN_TITLE = "Unknown Title";
+export const UNKNOWN_ARTIST = "Unknown Artist";
+export const LEGACY_UNKNOWN_ARTIST = "Penyanyi Tidak Diketahui";
 
 export function sanitizeReleaseYear(year: number | null | undefined): number | null {
   if (typeof year !== "number" || !Number.isInteger(year)) return null;
@@ -108,15 +109,15 @@ export function formatTranslationAsPlainText(detail: Pick<
     blocks.push("");
   }
 
-  blocks.push("Makna Keseluruhan Cerita Lagu:");
+  blocks.push("Overall Song Meaning:");
   blocks.push(detail.songMeaning.summary);
 
   if (detail.songMeaning.themes.length > 0) {
-    blocks.push(`Tema: ${detail.songMeaning.themes.join(", ")}`);
+    blocks.push(`Themes: ${detail.songMeaning.themes.join(", ")}`);
   }
 
   if (detail.songMeaning.emotionalTone) {
-    blocks.push(`Nuansa: ${detail.songMeaning.emotionalTone}`);
+    blocks.push(`Mood: ${detail.songMeaning.emotionalTone}`);
   }
 
   return blocks

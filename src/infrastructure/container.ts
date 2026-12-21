@@ -30,8 +30,6 @@ import {
   GeminiSpeechInterpreterAdapter,
 } from "@/src/infrastructure/ai/gemini-speech-interpreter.adapter";
 import { GeminiTranslatorAdapter } from "@/src/infrastructure/ai/gemini-translator.adapter";
-import { createAuth, type AppAuth } from "@/src/infrastructure/auth/better-auth.factory";
-import { BetterAuthSessionAdapter } from "@/src/infrastructure/auth/session-adapter";
 import { D1TranslationCatalogRepository } from "@/src/infrastructure/db/d1-catalog.repo";
 import { D1UserHistoryRepository } from "@/src/infrastructure/db/d1-history.repo";
 import { D1MeetingSessionRepository } from "@/src/infrastructure/db/d1-meeting.repo";
@@ -46,8 +44,6 @@ const DEFAULT_SPEECH_PRIMARY_MODEL = "gemini-2.5-flash";
 const DEFAULT_SPEECH_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 
 export interface AppContainer {
-  readonly auth: AppAuth;
-  readonly authSession: BetterAuthSessionAdapter;
   readonly translateLyrics: TranslateLyricsUseCase;
   readonly listUserHistory: ListUserHistoryUseCase;
   readonly getUserHistoryItem: GetUserHistoryItemUseCase;
@@ -68,12 +64,11 @@ export interface ContainerOverrides {
   readonly meetingSummarizer?: MeetingSummarizerPort;
   readonly clock?: ClockPort;
   readonly idGenerator?: IdGeneratorPort;
-  readonly requestOrigin?: string;
 }
 
 /**
  * Stateless per-request Composition Root for Cloudflare Workers.
- * Wires concrete D1, Better Auth, LRCLIB, and Gemini adapters into pure application use cases.
+ * Wires concrete D1, LRCLIB, and Gemini adapters into pure application use cases.
  */
 export function createAppContainer(
   env: AppRuntimeEnv,
@@ -84,9 +79,6 @@ export function createAppContainer(
   const idGenerator: IdGeneratorPort = overrides?.idGenerator ?? {
     nextId: () => crypto.randomUUID(),
   };
-
-  const auth = createAuth(env, overrides?.requestOrigin);
-  const authSession = new BetterAuthSessionAdapter(auth);
 
   const catalogRepo = new D1TranslationCatalogRepository(db);
   const historyRepo = new D1UserHistoryRepository(db);
@@ -135,8 +127,6 @@ export function createAppContainer(
     );
 
   return {
-    auth,
-    authSession,
     translateLyrics: new TranslateLyricsUseCase({
       catalogRepo,
       historyRepo,

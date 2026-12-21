@@ -22,24 +22,24 @@ export class UpdateHistoryMetadataUseCase {
 
     const fieldErrors: Record<string, string> = {};
     if (customTitle.length === 0 || customTitle.length > MAX_METADATA_LENGTH) {
-      fieldErrors.title = `Judul lagu wajib diisi (1-${MAX_METADATA_LENGTH} karakter).`;
+      fieldErrors.title = `Song title is required (1–${MAX_METADATA_LENGTH} characters).`;
     }
     if (customArtist.length === 0 || customArtist.length > MAX_METADATA_LENGTH) {
-      fieldErrors.artist = `Nama penyanyi wajib diisi (1-${MAX_METADATA_LENGTH} karakter).`;
+      fieldErrors.artist = `Artist name is required (1–${MAX_METADATA_LENGTH} characters).`;
     }
 
     let customReleaseYear: number | null = null;
     if (params.releaseYear !== undefined && params.releaseYear !== null) {
       const sanitized = sanitizeReleaseYear(params.releaseYear);
       if (sanitized === null) {
-        fieldErrors.releaseYear = "Tahun rilis harus berupa 4 digit angka yang valid (1900 ke atas).";
+        fieldErrors.releaseYear = "Release year must be a valid 4-digit year (1900 or later).";
       } else {
         customReleaseYear = sanitized;
       }
     }
 
     if (Object.keys(fieldErrors).length > 0) {
-      throw new ValidationError("Data judul, penyanyi, atau tahun rilis tidak valid.", fieldErrors);
+      throw new ValidationError("Invalid title, artist, or release year.", fieldErrors);
     }
 
     const updated = await this.historyRepo.updateMetadataForUser({
@@ -52,7 +52,7 @@ export class UpdateHistoryMetadataUseCase {
     });
 
     if (!updated) {
-      throw new NotFoundError("Riwayat terjemahan tidak ditemukan.");
+      throw new NotFoundError("Song translation was not found.");
     }
 
     return updated;

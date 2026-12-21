@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import {
+  LEGACY_UNKNOWN_ARTIST,
   UNKNOWN_ARTIST,
   type EffectiveConfidence,
   type UserHistoryDetail,
@@ -148,7 +149,7 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
     const effectiveArtistExpr = sql`lower(trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist})))`;
     const effectiveTitleExpr = sql`lower(trim(coalesce(${userHistories.customTitle}, ${translationCatalog.detectedTitle})))`;
     const effectiveYearExpr = sql`coalesce(${userHistories.customReleaseYear}, ${translationCatalog.detectedReleaseYear})`;
-    const unknownArtistRankExpr = sql`case when trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist})) = '' or lower(trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist}))) = ${UNKNOWN_ARTIST.toLowerCase()} then 1 else 0 end`;
+    const unknownArtistRankExpr = sql`case when trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist})) = '' or lower(trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist}))) in (${UNKNOWN_ARTIST.toLowerCase()}, ${LEGACY_UNKNOWN_ARTIST.toLowerCase()}) then 1 else 0 end`;
 
     const orderClauses =
       sortBy === "artist_asc"

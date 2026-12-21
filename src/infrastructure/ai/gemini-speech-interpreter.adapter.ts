@@ -8,9 +8,12 @@ import type {
   TextUtteranceTranslateRequest,
 } from "@/src/domain/ports";
 import { discoverGeminiModels } from "@/src/infrastructure/ai/auto-discover-gemini.decorator";
-import { logStructured } from "@/src/infrastructure/http/logger";
+import {
+  buildThinkingConfig,
+  postGeminiGenerateContent,
+  throwMappedGeminiError,
+} from "@/src/infrastructure/ai/gemini-http";
 
-const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const AUDIO_REQUEST_TIMEOUT_MS = 20_000;
 const TEXT_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -39,36 +42,24 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
     private readonly apiKey: string,
     private readonly modelName: string,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly retryDelayMs = 800,
   ) {}
 
   public async interpret(request: SpeechInterpretRequest): Promise<SpeechInterpretResult> {
     if (!this.apiKey || this.apiKey.trim().length === 0) {
-      throw new AiProviderError(
-        "GEMINI_API_KEY belum dikonfigurasi di server. Silakan atur secret terlebih dahulu.",
-        { status: 503, code: "AI_NOT_CONFIGURED", retryable: false },
-      );
+      throw new AiProviderError("GEMINI_API_KEY is not configured on the server.", {
+        status: 503,
+        code: "AI_NOT_CONFIGURED",
+        retryable: false,
+      });
     }
 
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.modelName)}:generateContent`;
-    const systemInstruction = buildSpeechSystemPrompt(request);
-    const userPrompt = buildSpeechUserPrompt(request);
-    const thinkingConfig = buildThinkingConfig(this.modelName);
-
-    const parts: Array<Record<string, unknown>> = [
-      { text: userPrompt },
-      {
-        inlineData: {
-          mimeType: request.mimeType,
-          data: request.audioBase64,
-        },
-      },
-    ];
-
     return this.executeStructuredRequest({
-      endpoint,
-      systemInstruction,
-      parts,
-      thinkingConfig,
+      systemInstruction: buildSpeechSystemPrompt(request),
+      parts: [
+        { text: buildSpeechUserPrompt(request) },
+        { inlineData: { mimeType: request.mimeType, data: request.audioBase64 } },
+      ],
       timeoutMs: AUDIO_REQUEST_TIMEOUT_MS,
       mode: "audio",
     });
@@ -78,10 +69,11 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
     request: TextUtteranceTranslateRequest,
   ): Promise<SpeechInterpretResult> {
     if (!this.apiKey || this.apiKey.trim().length === 0) {
-      throw new AiProviderError(
-        "GEMINI_API_KEY belum dikonfigurasi di server. Silakan atur secret terlebih dahulu.",
-        { status: 503, code: "AI_NOT_CONFIGURED", retryable: false },
-      );
+      throw new AiProviderError("GEMINI_API_KEY is not configured on the server.", {
+        status: 503,
+        code: "AI_NOT_CONFIGURED",
+        retryable: false,
+      });
     }
 
     const cleanedTranscript = request.transcriptText.trim();
@@ -96,16 +88,9 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
       };
     }
 
-    const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.modelName)}:generateContent`;
-    const systemInstruction = buildTextTranslateSystemPrompt(request);
-    const userPrompt = buildTextTranslateUserPrompt(request, cleanedTranscript);
-    const thinkingConfig = buildThinkingConfig(this.modelName);
-
     const result = await this.executeStructuredRequest({
-      endpoint,
-      systemInstruction,
-      parts: [{ text: userPrompt }],
-      thinkingConfig,
+      systemInstruction: buildTextTranslateSystemPrompt(request),
+      parts: [{ text: buildTextTranslateUserPrompt(request, cleanedTranscript) }],
       timeoutMs: TEXT_REQUEST_TIMEOUT_MS,
       mode: "text",
     });
@@ -125,50 +110,35 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
   }
 
   private async executeStructuredRequest(params: {
-    readonly endpoint: string;
     readonly systemInstruction: string;
     readonly parts: readonly Record<string, unknown>[];
-    readonly thinkingConfig?: Record<string, unknown>;
     readonly timeoutMs: number;
     readonly mode: "audio" | "text";
   }): Promise<SpeechInterpretResult> {
-    const startedAt = Date.now();
-    let response = await this.sendGenerateContentRequest(
-      params.endpoint,
-      params.systemInstruction,
-      params.parts,
-      params.timeoutMs,
-      params.thinkingConfig,
-    );
+    const thinkingConfig = buildThinkingConfig(this.modelName);
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.1,
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_SPEECH_RESPONSE_SCHEMA,
+      ...(thinkingConfig ? { thinkingConfig } : {}),
+    };
 
-    // If a model rejects thinkingConfig with HTTP 400 (and not an invalid API key), retry once without it.
-    if (response.status === 400 && params.thinkingConfig) {
-      const errorPreview = await response.clone().text().catch(() => "");
-      logStructured("warn", "Gemini 400 with thinkingConfig; retrying without thinkingConfig", {
-        model: this.modelName,
-        mode: params.mode,
-        elapsedMs: Date.now() - startedAt,
-        errorPreview: errorPreview.slice(0, 180),
-      });
-      if (!isInvalidApiKeyText(errorPreview)) {
-        response = await this.sendGenerateContentRequest(
-          params.endpoint,
-          params.systemInstruction,
-          params.parts,
-          params.timeoutMs,
-          undefined,
-        );
-      }
-    }
+    const response = await postGeminiGenerateContent({
+      apiKey: this.apiKey,
+      modelName: this.modelName,
+      timeoutMs: params.timeoutMs,
+      fetchImpl: this.fetchImpl,
+      contextLabel: `live_${params.mode}`,
+      retryDelayMs: this.retryDelayMs,
+      payload: {
+        systemInstruction: { parts: [{ text: params.systemInstruction }] },
+        contents: [{ role: "user", parts: params.parts }],
+        generationConfig,
+      },
+    });
 
     if (!response.ok) {
-      logStructured("warn", "Gemini live translate request failed", {
-        model: this.modelName,
-        mode: params.mode,
-        status: response.status,
-        elapsedMs: Date.now() - startedAt,
-      });
-      await throwMappedAudioError(response, this.modelName);
+      await throwMappedGeminiError(response, this.modelName, { retryable400: true });
     }
 
     const body = (await response.json()) as {
@@ -181,16 +151,17 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
 
     const blockReason = body.promptFeedback?.blockReason;
     if (blockReason) {
-      throw new AiProviderError(
-        `Segmen audio tidak dapat diproses oleh kebijakan konten model (${blockReason}).`,
-        { status: 422, code: "AI_CONTENT_BLOCKED", retryable: false },
-      );
+      throw new AiProviderError(`Audio segment blocked by model policy (${blockReason}).`, {
+        status: 422,
+        code: "AI_CONTENT_BLOCKED",
+        retryable: false,
+      });
     }
 
     const candidate = body.candidates?.[0];
     const rawText = candidate?.content?.parts?.map((part) => part.text ?? "").join("").trim();
     if (!rawText) {
-      throw new AiProviderError("Model mengembalikan respons kosong.", {
+      throw new AiProviderError("The model returned an empty response.", {
         status: 502,
         code: "AI_EMPTY_RESPONSE",
         retryable: true,
@@ -201,7 +172,7 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
     try {
       parsedJson = JSON.parse(rawText);
     } catch {
-      throw new AiProviderError("Format respons interpretasi suara tidak valid.", {
+      throw new AiProviderError("Invalid speech translation response format.", {
         status: 502,
         code: "AI_MALFORMED_JSON",
         retryable: true,
@@ -210,7 +181,7 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
 
     const validated = speechPayloadSchema.safeParse(parsedJson);
     if (!validated.success) {
-      throw new AiProviderError("Struktur hasil interpretasi suara tidak lengkap.", {
+      throw new AiProviderError("Incomplete speech translation response structure.", {
         status: 502,
         code: "AI_SCHEMA_MISMATCH",
         retryable: true,
@@ -241,54 +212,6 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
       modelUsed: this.modelName,
     };
   }
-
-  private async sendGenerateContentRequest(
-    endpoint: string,
-    systemInstruction: string,
-    parts: readonly Record<string, unknown>[],
-    timeoutMs: number,
-    thinkingConfig?: Record<string, unknown>,
-  ): Promise<Response> {
-    const generationConfig: Record<string, unknown> = {
-      temperature: 0.1,
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_SPEECH_RESPONSE_SCHEMA,
-    };
-    if (thinkingConfig) {
-      generationConfig.thinkingConfig = thinkingConfig;
-    }
-
-    try {
-      return await this.fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts,
-            },
-          ],
-          generationConfig,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      const isAbort = error instanceof Error && error.name === "TimeoutError";
-      throw new AiProviderError(
-        isAbort
-          ? "Waktu tunggu layanan Gemini Audio habis. Silakan coba lagi."
-          : "Gagal terhubung ke layanan Gemini API.",
-        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
-      );
-    }
-  }
 }
 
 export class FallbackSpeechInterpreterDecorator implements SpeechInterpreterPort {
@@ -301,64 +224,25 @@ export class FallbackSpeechInterpreterDecorator implements SpeechInterpreterPort
   ) {}
 
   public async interpret(request: SpeechInterpretRequest): Promise<SpeechInterpretResult> {
-    let lastError: unknown;
-
-    try {
-      return await this.primary.interpret(request);
-    } catch (error) {
-      if (!(error instanceof AiProviderError) || !error.retryable) {
-        throw error;
-      }
-      lastError = error;
-    }
-
-    try {
-      return await this.fallback.interpret(request);
-    } catch (error) {
-      if (!(error instanceof AiProviderError) || !error.retryable) {
-        throw error;
-      }
-      lastError = error;
-    }
-
-    const discovered = await discoverGeminiModels(this.apiKey, this.fetchImpl);
-    const tried = new Set(this.alreadyTriedModels.map((m) => m.toLowerCase()));
-    const candidates = discovered.filter((model) => !tried.has(model.toLowerCase())).slice(0, 1);
-
-    for (const candidate of candidates) {
-      try {
-        const adapter = new GeminiSpeechInterpreterAdapter(this.apiKey, candidate, this.fetchImpl);
-        return await adapter.interpret(request);
-      } catch (candidateError) {
-        lastError = candidateError;
-        if (!(candidateError instanceof AiProviderError) || !candidateError.retryable) {
-          throw candidateError;
-        }
-      }
-    }
-
-    throw lastError;
+    return this.executeWithFallback((port) => port.interpret(request));
   }
 
   public async translateText(
     request: TextUtteranceTranslateRequest,
   ): Promise<SpeechInterpretResult> {
+    return this.executeWithFallback((port) =>
+      port.translateText ? port.translateText(request) : Promise.reject(new Error("Unsupported")),
+    );
+  }
+
+  private async executeWithFallback(
+    invoke: (port: SpeechInterpreterPort) => Promise<SpeechInterpretResult>,
+  ): Promise<SpeechInterpretResult> {
     let lastError: unknown;
 
-    if (this.primary.translateText) {
+    for (const adapter of [this.primary, this.fallback]) {
       try {
-        return await this.primary.translateText(request);
-      } catch (error) {
-        if (!(error instanceof AiProviderError) || !error.retryable) {
-          throw error;
-        }
-        lastError = error;
-      }
-    }
-
-    if (this.fallback.translateText) {
-      try {
-        return await this.fallback.translateText(request);
+        return await invoke(adapter);
       } catch (error) {
         if (!(error instanceof AiProviderError) || !error.retryable) {
           throw error;
@@ -374,7 +258,7 @@ export class FallbackSpeechInterpreterDecorator implements SpeechInterpreterPort
     for (const candidate of candidates) {
       try {
         const adapter = new GeminiSpeechInterpreterAdapter(this.apiKey, candidate, this.fetchImpl);
-        return await adapter.translateText(request);
+        return await invoke(adapter);
       } catch (candidateError) {
         lastError = candidateError;
         if (!(candidateError instanceof AiProviderError) || !candidateError.retryable) {
@@ -398,101 +282,7 @@ function normalizeDetectedLang(raw: string): string {
   if (lowered.startsWith("en") || lowered.includes("english")) {
     return "en";
   }
-  if (lowered.startsWith("ja") || lowered.includes("japanese")) {
-    return "ja";
-  }
-  if (lowered.startsWith("ko") || lowered.includes("korean")) {
-    return "ko";
-  }
   return lowered || "unknown";
-}
-
-function isInvalidApiKeyText(raw: string): boolean {
-  return /api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(raw);
-}
-
-async function extractUpstreamErrorMessage(response: Response): Promise<string> {
-  try {
-    const raw = await response.text();
-    if (!raw) return "";
-    try {
-      const parsed = JSON.parse(raw) as {
-        error?: { message?: string; status?: string; details?: Array<{ reason?: string }> };
-      };
-      const reason = parsed.error?.details?.find((d) => d.reason)?.reason;
-      const msg = parsed.error?.message?.trim() ?? "";
-      return [reason, msg].filter(Boolean).join(": ").slice(0, 200);
-    } catch {
-      return raw.trim().slice(0, 200);
-    }
-  } catch {
-    return "";
-  }
-}
-
-async function throwMappedAudioError(response: Response, modelName: string): Promise<never> {
-  const status = response.status;
-  const upstreamMessage = await extractUpstreamErrorMessage(response);
-
-  if (status === 429) {
-    throw new AiProviderError(
-      "Kuota gratis Gemini API sedang padat. Sistem akan mencoba kembali sebentar lagi.",
-      {
-        status: 429,
-        code: "AI_QUOTA_EXCEEDED",
-        retryable: true,
-        retryAfterSeconds: 20,
-      },
-    );
-  }
-
-  if (status === 404) {
-    throw new AiProviderError(`Model Gemini audio (${modelName}) tidak tersedia untuk API key ini.`, {
-      status: 404,
-      code: "AI_MODEL_NOT_FOUND",
-      retryable: true,
-    });
-  }
-
-  if (status === 401 || status === 403 || isInvalidApiKeyText(upstreamMessage)) {
-    throw new AiProviderError(
-      "GEMINI_API_KEY tidak valid atau belum memiliki izin. Pastikan Anda memakai API key dari Google AI Studio (aistudio.google.com/apikey) yang diawali 'AIza...'.",
-      {
-        status: 502,
-        code: "AI_AUTH_ERROR",
-        retryable: false,
-      },
-    );
-  }
-
-  if (status >= 500) {
-    throw new AiProviderError("Server Gemini API sedang mengalami gangguan sementara.", {
-      status: 503,
-      code: "AI_UPSTREAM_UNAVAILABLE",
-      retryable: true,
-    });
-  }
-
-  const safeDetail = upstreamMessage
-    ? `Layanan interpretasi audio (${modelName}) menolak permintaan (HTTP ${status}): ${upstreamMessage}`
-    : `Layanan interpretasi audio (${modelName}) menolak permintaan (HTTP ${status}).`;
-
-  throw new AiProviderError(safeDetail, {
-    status: 502,
-    code: "AI_BAD_REQUEST",
-    retryable: status === 400,
-  });
-}
-
-function buildThinkingConfig(modelName: string): Record<string, unknown> | undefined {
-  const lowered = modelName.toLowerCase();
-  if (/gemini-3/i.test(lowered)) {
-    return { thinkingLevel: "MINIMAL" };
-  }
-  if (/gemini-2\.5|flash-latest|flash-lite-latest/i.test(lowered)) {
-    return { thinkingBudget: 0 };
-  }
-  return undefined;
 }
 
 function buildSpeechSystemPrompt(request: SpeechInterpretRequest): string {
