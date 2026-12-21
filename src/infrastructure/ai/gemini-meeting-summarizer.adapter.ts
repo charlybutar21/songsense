@@ -9,7 +9,7 @@ import type {
 import { discoverGeminiModels } from "@/src/infrastructure/ai/auto-discover-gemini.decorator";
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 28_000;
+const REQUEST_TIMEOUT_MS = 35_000;
 
 const summaryPayloadSchema = z.object({
   overview: z.string().min(1),
@@ -93,6 +93,9 @@ export class GeminiMeetingSummarizerAdapter implements MeetingSummarizerPort {
             temperature: 0.2,
             responseMimeType: "application/json",
             responseSchema: GEMINI_SUMMARY_SCHEMA,
+            ...(/gemini-2\.5|flash-latest|flash-lite-latest/i.test(this.modelName)
+              ? { thinkingConfig: { thinkingBudget: 0 } }
+              : {}),
           },
         }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

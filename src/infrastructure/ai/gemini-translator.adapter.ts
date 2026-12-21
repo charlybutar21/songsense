@@ -8,7 +8,7 @@ import type {
 } from "@/src/domain/ports";
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 28_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 
 const geminiPayloadSchema = z.object({
   detectedTitle: z.string().min(1),
@@ -78,45 +78,30 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
     }
 
     const translatableLines = request.lyrics.getTranslatableLines();
+    const { uniqueLines, groupsByRepresentative } = deduplicateTranslatableLines(translatableLines);
     const systemInstruction = buildSystemPrompt(request.targetLang);
-    const userPrompt = buildUserPrompt(translatableLines, request.lookupCandidates);
+    const userPrompt = buildUserPrompt(uniqueLines, request.lookupCandidates);
 
     const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.modelName)}:generateContent`;
+    const thinkingConfig = buildThinkingConfig(this.modelName);
 
-    let response: Response;
-    try {
-      response = await this.fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [{ text: userPrompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.25,
-            responseMimeType: "application/json",
-            responseSchema: GEMINI_RESPONSE_SCHEMA,
-          },
-        }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-    } catch (error) {
-      const isAbort = error instanceof Error && error.name === "TimeoutError";
-      throw new AiProviderError(
-        isAbort
-          ? "Waktu tunggu layanan Gemini habis. Silakan coba lagi."
-          : "Gagal terhubung ke layanan Gemini API.",
-        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
-      );
+    let response = await this.sendGenerateContentRequest(
+      endpoint,
+      systemInstruction,
+      userPrompt,
+      thinkingConfig,
+    );
+
+    if (response.status === 400 && thinkingConfig) {
+      const errorPreview = await response.clone().text().catch(() => "");
+      if (!/api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(errorPreview)) {
+        response = await this.sendGenerateContentRequest(
+          endpoint,
+          systemInstruction,
+          userPrompt,
+          undefined,
+        );
+      }
     }
 
     if (!response.ok) {
@@ -177,16 +162,122 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
       });
     }
 
+    const expandedLines = expandTranslatedLines(validated.data.lines, groupsByRepresentative);
+
     return {
       detectedTitle: validated.data.detectedTitle.trim() || UNKNOWN_TITLE,
       detectedArtist: validated.data.detectedArtist.trim() || UNKNOWN_ARTIST,
       detectedReleaseYear: sanitizeReleaseYear(validated.data.detectedReleaseYear ?? null),
       detectionConfidence: validated.data.detectionConfidence,
-      lines: validated.data.lines,
+      lines: expandedLines,
       songMeaning: validated.data.songMeaning,
       modelUsed: this.modelName,
     };
   }
+
+  private async sendGenerateContentRequest(
+    endpoint: string,
+    systemInstruction: string,
+    userPrompt: string,
+    thinkingConfig?: Record<string, unknown>,
+  ): Promise<Response> {
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.25,
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_RESPONSE_SCHEMA,
+    };
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
+
+    try {
+      return await this.fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const isAbort = error instanceof Error && error.name === "TimeoutError";
+      throw new AiProviderError(
+        isAbort
+          ? "Waktu tunggu layanan Gemini habis. Silakan coba lagi."
+          : "Gagal terhubung ke layanan Gemini API.",
+        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
+      );
+    }
+  }
+}
+
+function buildThinkingConfig(modelName: string): Record<string, unknown> | undefined {
+  const lowered = modelName.toLowerCase();
+  if (/gemini-3/i.test(lowered)) {
+    return { thinkingLevel: "MINIMAL" };
+  }
+  if (/gemini-2\.5|flash-latest|flash-lite-latest/i.test(lowered)) {
+    return { thinkingBudget: 0 };
+  }
+  return undefined;
+}
+
+function deduplicateTranslatableLines(
+  lines: readonly { readonly lineNo: number; readonly original: string }[],
+): {
+  readonly uniqueLines: readonly { readonly lineNo: number; readonly original: string }[];
+  readonly groupsByRepresentative: ReadonlyMap<number, readonly number[]>;
+} {
+  const seenKeyToRep = new Map<string, number>();
+  const groups = new Map<number, number[]>();
+  const uniqueLines: Array<{ readonly lineNo: number; readonly original: string }> = [];
+
+  for (const line of lines) {
+    const key = line.original.trim().toLowerCase();
+    const existingRep = seenKeyToRep.get(key);
+    if (existingRep !== undefined) {
+      groups.get(existingRep)?.push(line.lineNo);
+    } else {
+      seenKeyToRep.set(key, line.lineNo);
+      groups.set(line.lineNo, [line.lineNo]);
+      uniqueLines.push(line);
+    }
+  }
+
+  return { uniqueLines, groupsByRepresentative: groups };
+}
+
+function expandTranslatedLines(
+  translatedUnique: readonly { readonly lineNo: number; readonly translation: string }[],
+  groupsByRepresentative: ReadonlyMap<number, readonly number[]>,
+): readonly { readonly lineNo: number; readonly translation: string }[] {
+  const expanded: Array<{ readonly lineNo: number; readonly translation: string }> = [];
+
+  for (const entry of translatedUnique) {
+    const targetLineNos = groupsByRepresentative.get(entry.lineNo);
+    if (targetLineNos && targetLineNos.length > 0) {
+      for (const lineNo of targetLineNos) {
+        expanded.push({ lineNo, translation: entry.translation });
+      }
+    } else {
+      expanded.push(entry);
+    }
+  }
+
+  expanded.sort((a, b) => a.lineNo - b.lineNo);
+  return expanded;
 }
 
 async function throwMappedHttpError(response: Response): Promise<never> {

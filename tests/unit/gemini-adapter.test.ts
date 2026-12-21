@@ -170,4 +170,77 @@ describe("GeminiTranslatorAdapter contract", () => {
     expect(result.modelUsed).toBe("gemini-3.5-flash-lite");
     expect(result.detectedTitle).toBe("Bohemian Rhapsody");
   });
+
+  it("deduplicates repeated chorus lines before calling Gemini, sends thinkingBudget: 0, and expands all line numbers", async () => {
+    const lyrics = await NormalizedLyrics.create(
+      [
+        "Heaven by your side",
+        "But when we touch, I realize",
+        "Heaven by your side",
+        "heaven by your side",
+        "But when we touch, I realize",
+      ].join("\n"),
+    );
+
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: "STOP",
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      detectedTitle: "Heaven by Your Side",
+                      detectedArtist: "A1",
+                      detectedReleaseYear: 2000,
+                      detectionConfidence: "high",
+                      lines: [
+                        { lineNo: 1, translation: "Surga di sisimu" },
+                        { lineNo: 2, translation: "Namun saat kita bersentuhan, aku sadar" },
+                      ],
+                      songMeaning: {
+                        summary: "Kisah cinta yang menemukan kedamaian sejati.",
+                        themes: ["Cinta", "Kedamaian"],
+                        emotionalTone: "Romantis",
+                      },
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const adapter = new GeminiTranslatorAdapter("test-key", "gemini-flash-latest", mockFetch);
+    const result = await adapter.translate({ lyrics, targetLang: "id", lookupCandidates: [] });
+
+    const [, init] = mockFetch.mock.calls[0]!;
+    const reqBody = JSON.parse(String(init?.body)) as {
+      contents: Array<{ parts: Array<{ text: string }> }>;
+      generationConfig: { thinkingConfig?: { thinkingBudget?: number } };
+    };
+
+    expect(reqBody.generationConfig.thinkingConfig?.thinkingBudget).toBe(0);
+    // Only 2 unique lines sent to Gemini instead of all 5
+    const promptText = reqBody.contents[0]?.parts[0]?.text ?? "";
+    expect(promptText).toContain("1| Heaven by your side");
+    expect(promptText).toContain("2| But when we touch, I realize");
+    expect(promptText).not.toContain("3|");
+    expect(promptText).not.toContain("4|");
+    expect(promptText).not.toContain("5|");
+
+    // Expanded back to all 5 lines in exact order
+    expect(result.lines).toEqual([
+      { lineNo: 1, translation: "Surga di sisimu" },
+      { lineNo: 2, translation: "Namun saat kita bersentuhan, aku sadar" },
+      { lineNo: 3, translation: "Surga di sisimu" },
+      { lineNo: 4, translation: "Surga di sisimu" },
+      { lineNo: 5, translation: "Namun saat kita bersentuhan, aku sadar" },
+    ]);
+  });
 });
