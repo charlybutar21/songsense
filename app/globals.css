@@ -3,54 +3,55 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --bg-canvas: #fbf8f3;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f3ede3;
-  --bg-hover: #ebe3d6;
-  --border-subtle: #e5ddd0;
-  --border-strong: #c9beb0;
-  --ink-primary: #1c1917;
-  --ink-secondary: #4b433b;
-  --ink-muted: #665e55;
-  --accent: #a84420;
-  --accent-hover: #8c3618;
-  --accent-soft: #f7e6de;
-  --accent-ink: #ffffff;
-  --danger: #b42318;
-  --danger-soft: #fef3f2;
-  --success: #1b6b3a;
-  --success-soft: #ecfdf3;
-  --focus-ring: #a84420;
-  --font-serif: "Newsreader", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --paper: #f4f0e7;
+  --paper-elevated: #ece6da;
+  --paper-card: #faf7f1;
+  --paper-hover: #e5dfd1;
+  --ink: #191816;
+  --ink-secondary: #3e3a34;
+  --muted: #5c564e;
+  --line: #d4cdc0;
+  --line-strong: #b8afa0;
+  --accent: #a13b22;
+  --accent-hover: #87301b;
+  --accent-soft: rgba(161, 59, 34, 0.08);
+  --cta-bg: #191816;
+  --cta-ink: #f4f0e7;
+  --cta-hover-bg: #a13b22;
+  --danger: #9f221b;
+  --danger-soft: rgba(159, 34, 27, 0.08);
+  --success: #1f663c;
+  --font-serif: Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg-canvas: #141210;
-  --bg-surface: #1e1b18;
-  --bg-subtle: #27231f;
-  --bg-hover: #322c27;
-  --border-subtle: #332e29;
-  --border-strong: #524a42;
-  --ink-primary: #f5f0e8;
-  --ink-secondary: #cfc6ba;
-  --ink-muted: #a89f94;
-  --accent: #b84e27;
-  --accent-hover: #cf5c32;
-  --accent-soft: #362018;
-  --accent-ink: #ffffff;
-  --danger: #f0655b;
-  --danger-soft: #331917;
-  --success: #52c484;
-  --success-soft: #132c1e;
-  --focus-ring: #e07a4f;
+  --paper: #161412;
+  --paper-elevated: #211e1a;
+  --paper-card: #1c1916;
+  --paper-hover: #2b2621;
+  --ink: #f4f0e7;
+  --ink-secondary: #d4cdc0;
+  --muted: #a69e92;
+  --line: #342f2a;
+  --line-strong: #4e473f;
+  --accent: #de6f52;
+  --accent-hover: #ea8367;
+  --accent-soft: rgba(222, 111, 82, 0.14);
+  --cta-bg: #f4f0e7;
+  --cta-ink: #161412;
+  --cta-hover-bg: #de6f52;
+  --danger: #f06e64;
+  --danger-soft: rgba(240, 110, 100, 0.12);
+  --success: #5ac488;
 }
 
 @layer base {
   html {
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
+    background-color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -59,9 +60,15 @@
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
+    background-color: var(--paper);
+    color: var(--ink);
+    line-height: 1.55;
     overflow-x: clip;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--paper);
   }
 
   a[href],
@@ -84,8 +91,8 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
   }
 }
 
@@ -93,9 +100,60 @@
   font-family: var(--font-serif);
 }
 
+.font-mono-meta {
+  font-family: var(--font-mono);
+}
+
+.editorial-panel {
+  background-color: var(--paper-elevated);
+  border-radius: 4px 24px 4px 4px;
+}
+
+.editorial-sheet {
+  background-color: var(--paper-card);
+  border: 1px solid var(--line);
+  border-radius: 4px 24px 4px 4px;
+}
+
+.pill-primary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 100px;
+  background-color: var(--cta-bg);
+  color: var(--cta-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.625rem 1.35rem;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.pill-primary:hover:not(:disabled) {
+  background-color: var(--cta-hover-bg);
+  color: #f4f0e7;
+}
+
+.pill-primary:disabled {
+  opacity: 0.55;
+}
+
+.editorial-underline {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--line-strong);
+  transition: color 180ms ease, text-decoration-color 180ms ease;
+}
+
+.editorial-underline:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
 .skeleton-bar {
-  background-color: var(--bg-subtle);
-  border-radius: 6px;
+  background-color: var(--paper-elevated);
+  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -106,7 +164,7 @@
   @keyframes gentle-shimmer {
     0%,
     100% {
-      opacity: 0.55;
+      opacity: 0.5;
     }
     50% {
       opacity: 1;

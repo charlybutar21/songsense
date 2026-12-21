@@ -24,18 +24,21 @@ export class AppErrorBoundary extends React.Component<
       return (
         <div
           role="alert"
-          className="mx-auto my-16 max-w-lg rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center"
+          className="editorial-panel mx-auto my-16 max-w-lg p-8 text-center"
         >
-          <h2 className="font-editorial text-2xl font-medium text-[var(--ink-primary)]">
+          <p className="font-mono-meta text-xs tracking-wide text-[var(--muted)]">
+            Status tampilan
+          </p>
+          <h2 className="font-editorial mt-2 text-2xl font-normal tracking-tight text-[var(--ink)]">
             Tampilan mengalami kendala
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--muted)]">
             Sebagian komponen gagal dimuat. Muat ulang halaman untuk melanjutkan membaca lirikmu.
           </p>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-6 inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--accent)] px-5 text-sm font-medium text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+            className="pill-primary mt-6"
           >
             Muat ulang halaman
           </button>

@@ -43,8 +43,10 @@ export function LoginForm() {
 
   return (
     <AuthCard
-      heading="Masuk ke akunmu"
-      subheading="Lanjutkan membaca koleksi terjemahan lirik lagu pribadimu."
+      activeRoute="login"
+      eyebrow="Akses akun"
+      heading="Masuk ke ruang bacamu"
+      subheading="Lanjutkan membaca arsip terjemahan lirik lagu pribadimu."
       footerPrompt="Belum punya akun?"
       footerLinkLabel="Buat akun baru"
       footerLinkHref="/register"
@@ -53,7 +55,7 @@ export function LoginForm() {
         {error ? (
           <div
             role="alert"
-            className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
+            className="rounded border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
           >
             {error}
           </div>
@@ -62,7 +64,7 @@ export function LoginForm() {
         <div className="space-y-1.5">
           <label
             htmlFor="login-email"
-            className="block text-sm font-medium text-[var(--ink-primary)]"
+            className="font-mono-meta block text-[0.7rem] tracking-[0.04em] text-[var(--muted)] uppercase"
           >
             Email
           </label>
@@ -75,14 +77,14 @@ export function LoginForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="nama@email.com"
-            className="min-h-11 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            className="min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
 
         <div className="space-y-1.5">
           <label
             htmlFor="login-password"
-            className="block text-sm font-medium text-[var(--ink-primary)]"
+            className="font-mono-meta block text-[0.7rem] tracking-[0.04em] text-[var(--muted)] uppercase"
           >
             Kata sandi
           </label>
@@ -95,17 +97,15 @@ export function LoginForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Masukkan kata sandi"
-            className="min-h-11 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            className="min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
-        >
-          {submitting ? "Memeriksa akun..." : "Masuk"}
-        </button>
+        <div className="pt-2">
+          <button type="submit" disabled={submitting} className="pill-primary w-full">
+            {submitting ? "Memeriksa akun..." : "Masuk"}
+          </button>
+        </div>
       </form>
     </AuthCard>
   );

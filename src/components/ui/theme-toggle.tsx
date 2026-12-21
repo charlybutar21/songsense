@@ -28,19 +28,13 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggleTheme}
-      aria-label={theme === "dark" ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+      aria-label={theme === "dark" ? "Ganti ke mode kertas terang" : "Ganti ke mode malam"}
+      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] bg-transparent text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
     >
       {mounted && theme === "dark" ? (
-        <>
-          <Sun className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Terang</span>
-        </>
+        <Sun className="h-4 w-4" aria-hidden="true" />
       ) : (
-        <>
-          <Moon className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Gelap</span>
-        </>
+        <Moon className="h-4 w-4" aria-hidden="true" />
       )}
     </button>
   );

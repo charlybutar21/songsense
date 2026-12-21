@@ -26,7 +26,9 @@ function formatShortDate(iso: string): string {
     return new Intl.DateTimeFormat("id-ID", {
       day: "numeric",
       month: "short",
-    }).format(new Date(iso));
+    })
+      .format(new Date(iso))
+      .toUpperCase();
   } catch {
     return "";
   }
@@ -64,13 +66,13 @@ export function HistorySidebar({
   }, [mobileOpen, onCloseMobile]);
 
   const content = (
-    <div className="flex h-full flex-col bg-[var(--bg-surface)]">
-      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-4 py-3.5">
+    <div className="flex h-full flex-col bg-[var(--paper-elevated)]">
+      <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-4">
         <div>
-          <p className="text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
-            Riwayat Baca
+          <p className="font-mono-meta text-[0.68rem] tracking-[0.06em] text-[var(--muted)] uppercase">
+            Arsip Riwayat
           </p>
-          <p className="text-xs text-[var(--ink-muted)]">{items.length} lagu tersimpan</p>
+          <p className="mt-0.5 text-xs text-[var(--muted)]">{items.length} lagu tersimpan</p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -81,7 +83,7 @@ export function HistorySidebar({
               onCloseMobile();
             }}
             aria-label="Buat terjemahan baru"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+            className="pill-primary min-h-9 px-3.5 py-1.5 text-xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Baru</span>
@@ -92,20 +94,20 @@ export function HistorySidebar({
             type="button"
             onClick={onCloseMobile}
             aria-label="Tutup panel riwayat"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--ink-secondary)] lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="border-b border-[var(--border-subtle)] p-3">
+      <div className="border-b border-[var(--line)] p-3.5">
         <label htmlFor="history-search-input" className="sr-only">
           Cari judul, penyanyi, atau potongan lirik
         </label>
         <div className="relative">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--muted)]"
             aria-hidden="true"
           />
           <input
@@ -114,47 +116,41 @@ export function HistorySidebar({
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Cari judul, penyanyi, lirik..."
-            className="min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-2 pr-3 pl-9 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            className="min-h-10 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
       </div>
 
-      <nav aria-label="Daftar riwayat terjemahan" className="flex-1 overflow-y-auto p-2.5">
+      <nav aria-label="Daftar riwayat terjemahan" className="flex-1 overflow-y-auto px-3 py-3">
         {errorMessage ? (
           <div
             role="alert"
-            className="rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]"
+            className="rounded border border-[var(--danger)] bg-[var(--danger-soft)] p-3 text-xs text-[var(--danger)]"
           >
             <p>{errorMessage}</p>
-            <button
-              type="button"
-              onClick={onRetryLoad}
-              className="mt-2 font-semibold underline"
-            >
+            <button type="button" onClick={onRetryLoad} className="mt-2 font-semibold underline">
               Coba muat ulang
             </button>
           </div>
         ) : isLoading && items.length === 0 ? (
           <HistoryListSkeleton />
         ) : items.length === 0 ? (
-          <div className="px-3 py-8 text-center">
-            <p className="text-sm font-medium text-[var(--ink-primary)]">
-              {searchQuery.trim()
-                ? "Tidak ada lagu yang cocok"
-                : "Belum ada lirik tersimpan"}
+          <div className="px-2 py-8">
+            <p className="font-editorial text-base text-[var(--ink)]">
+              {searchQuery.trim() ? "Tidak ada lagu yang cocok" : "Arsip masih kosong"}
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-muted)]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               {searchQuery.trim()
                 ? "Coba kata kunci judul atau nama penyanyi lain."
-                : "Tempel lirik lagu pertamamu dan hasil terjemahannya akan otomatis tersimpan di sini."}
+                : "Tempel lirik lagu pertamamu dan setiap hasil terjemahan akan otomatis tercatat di sini."}
             </p>
           </div>
         ) : (
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-[var(--line)]">
             {items.map((item) => {
               const isActive = item.id === activeId;
               return (
-                <li key={item.id}>
+                <li key={item.id} className="py-1">
                   <button
                     type="button"
                     aria-current={isActive ? "page" : undefined}
@@ -162,22 +158,34 @@ export function HistorySidebar({
                       onSelectItem(item.id);
                       onCloseMobile();
                     }}
-                    className={`w-full rounded-lg px-3 py-3 text-left transition-colors ${
+                    className={`group flex w-full items-start gap-2.5 rounded px-2.5 py-2.5 text-left transition-colors ${
                       isActive
-                        ? "border border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]"
-                        : "border border-transparent hover:bg-[var(--bg-hover)]"
+                        ? "bg-[var(--paper)] text-[var(--ink)]"
+                        : "hover:bg-[var(--paper-hover)]"
                     }`}
                   >
-                    <p
-                      className={`truncate font-editorial text-[0.98rem] ${
-                        isActive ? "font-semibold" : "font-medium"
-                      } text-[var(--ink-primary)]`}
-                    >
-                      {item.title}
-                    </p>
-                    <div className="mt-0.5 flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-                      <span className="truncate">{item.artist}</span>
-                      <span className="shrink-0">{formatShortDate(item.updatedAt)}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
+                        isActive
+                          ? "bg-[var(--accent)]"
+                          : "border border-[var(--line-strong)] group-hover:border-[var(--accent)]"
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className={`truncate font-editorial text-[1rem] leading-snug ${
+                          isActive ? "text-[var(--accent)]" : "text-[var(--ink)]"
+                        }`}
+                      >
+                        {item.title}
+                      </p>
+                      <div className="mt-0.5 flex items-center justify-between gap-2">
+                        <span className="truncate text-xs text-[var(--muted)]">{item.artist}</span>
+                        <span className="font-mono-meta shrink-0 text-[0.62rem] text-[var(--muted)]">
+                          {formatShortDate(item.updatedAt)}
+                        </span>
+                      </div>
                     </div>
                   </button>
                 </li>
@@ -190,7 +198,7 @@ export function HistorySidebar({
           <button
             type="button"
             onClick={onLoadMore}
-            className="mt-3 min-h-11 w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+            className="editorial-underline mt-4 min-h-10 w-full text-center text-xs font-semibold text-[var(--accent)]"
           >
             Muat lebih banyak
           </button>
@@ -201,8 +209,8 @@ export function HistorySidebar({
 
   return (
     <>
-      <aside className="hidden w-72 shrink-0 border-r border-[var(--border-subtle)] lg:block xl:w-80">
-        <div className="sticky top-16 h-[calc(100dvh-4rem)]">{content}</div>
+      <aside className="hidden w-72 shrink-0 border-r border-[var(--line)] lg:block xl:w-80">
+        <div className="sticky top-[4.5rem] h-[calc(100dvh-4.5rem)]">{content}</div>
       </aside>
 
       {mobileOpen ? (
@@ -212,12 +220,12 @@ export function HistorySidebar({
           aria-label="Riwayat terjemahan lagu"
           className="fixed inset-0 z-50 flex lg:hidden"
         >
-          <div className="w-80 max-w-[85vw] shadow-xl">{content}</div>
+          <div className="w-80 max-w-[85vw] border-r border-[var(--line)]">{content}</div>
           <button
             type="button"
             aria-label="Tutup riwayat"
             onClick={onCloseMobile}
-            className="flex-1 bg-black/40"
+            className="flex-1 bg-black/45"
           />
         </div>
       ) : null}

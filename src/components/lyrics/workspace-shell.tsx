@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { HistorySidebar } from "@/src/components/lyrics/history-sidebar";
 import { LyricsInputForm } from "@/src/components/lyrics/lyrics-input-form";
 import { LyricsReader } from "@/src/components/lyrics/lyrics-reader";
+import { BrandMark } from "@/src/components/ui/brand-mark";
 import { AppErrorBoundary } from "@/src/components/ui/error-boundary";
 import { ReadingSkeleton } from "@/src/components/ui/reading-skeleton";
 import { ThemeToggle } from "@/src/components/ui/theme-toggle";
@@ -215,17 +216,17 @@ export function WorkspaceShell({
 
   return (
     <AppErrorBoundary>
-      <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)]">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-6">
+      <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
+        <header className="sticky top-0 z-30 flex h-[4.5rem] items-center justify-between border-b border-[var(--line)] bg-[var(--paper)] px-4 sm:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileHistoryOpen(true)}
-              aria-label="Buka riwayat terjemahan"
+              aria-label="Buka arsip riwayat"
               aria-expanded={mobileHistoryOpen}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--ink-primary)] lg:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
             >
-              <History className="h-5 w-5" aria-hidden="true" />
+              <History className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <button
@@ -234,14 +235,51 @@ export function WorkspaceShell({
                 setActiveTranslation(null);
                 setMode("compose");
               }}
-              className="font-editorial text-2xl font-semibold tracking-tight text-[var(--ink-primary)]"
+              aria-label="SongSense - Terjemahkan baru"
+              className="inline-flex items-center gap-2.5 text-[var(--ink)]"
             >
-              SongSense
+              <BrandMark size={34} />
+              <span className="font-editorial text-xl tracking-[-0.03em] text-[var(--ink)]">
+                Song<em className="text-[var(--accent)] italic">Sense</em>
+              </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden max-w-44 truncate text-sm text-[var(--ink-secondary)] md:inline">
+          <nav
+            aria-label="Navigasi ruang baca"
+            className="hidden items-center gap-7 text-sm font-medium sm:flex"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTranslation(null);
+                setMode("compose");
+              }}
+              className={`py-1 transition-colors ${
+                mode === "compose"
+                  ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
+                  : "text-[var(--ink)] hover:text-[var(--accent)]"
+              }`}
+            >
+              Terjemahkan
+            </button>
+            {activeTranslation ? (
+              <button
+                type="button"
+                onClick={() => setMode("read")}
+                className={`py-1 transition-colors ${
+                  mode === "read"
+                    ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
+                    : "text-[var(--ink)] hover:text-[var(--accent)]"
+                }`}
+              >
+                Bacaan Aktif
+              </button>
+            ) : null}
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono-meta hidden max-w-40 truncate text-[0.72rem] text-[var(--muted)] md:inline">
               {user.name}
             </span>
             <ThemeToggle />
@@ -250,9 +288,9 @@ export function WorkspaceShell({
               disabled={signingOut}
               onClick={() => void handleSignOut()}
               aria-label="Keluar dari akun"
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm font-medium text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-60"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--line)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:opacity-60"
             >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">{signingOut ? "Keluar..." : "Keluar"}</span>
             </button>
           </div>
@@ -282,17 +320,17 @@ export function WorkspaceShell({
             onCloseMobile={() => setMobileHistoryOpen(false)}
           />
 
-          <main className="flex-1 px-4 py-8 sm:px-8 sm:py-10">
+          <main className="flex-1 px-5 py-8 sm:px-10 sm:py-12">
             {isTranslating ? (
               <ReadingSkeleton label="Mengenali judul lagu, menerjemahkan baris demi baris, dan merangkum maknanya..." />
             ) : isLoadingDetail ? (
-              <ReadingSkeleton label="Membuka terjemahan dari riwayat tersimpan..." />
+              <ReadingSkeleton label="Membuka terjemahan dari arsip riwayat..." />
             ) : mode === "read" && activeTranslation ? (
               <>
                 {errorMessage ? (
                   <div
                     role="alert"
-                    className="mx-auto mb-4 max-w-2xl rounded-lg border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
+                    className="mx-auto mb-5 max-w-3xl rounded border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
                   >
                     {errorMessage}
                   </div>
