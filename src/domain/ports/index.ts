@@ -194,6 +194,7 @@ export interface MeetingSessionRepository {
     readonly limit: number;
   }): Promise<MeetingSessionListPage>;
   findByIdForUser(sessionId: string, userId: string): Promise<MeetingSessionDetail | null>;
+  findSummaryByIdForUser(sessionId: string, userId: string): Promise<MeetingSessionSummary | null>;
   findSegmentByIdempotencyKey(
     userId: string,
     idempotencyKey: string,

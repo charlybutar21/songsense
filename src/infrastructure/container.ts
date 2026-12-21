@@ -42,6 +42,8 @@ import type { AppRuntimeEnv } from "@/src/infrastructure/runtime-env";
 
 const DEFAULT_PRIMARY_MODEL = "gemini-flash-latest";
 const DEFAULT_FALLBACK_MODEL = "gemini-flash-lite-latest";
+const DEFAULT_SPEECH_PRIMARY_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_SPEECH_FALLBACK_MODEL = "gemini-2.5-flash";
 
 export interface AppContainer {
   readonly auth: AppAuth;
@@ -95,6 +97,10 @@ export function createAppContainer(
   const apiKey = env.GEMINI_API_KEY?.trim() ?? "";
   const primaryModel = env.GEMINI_PRIMARY_MODEL?.trim() || DEFAULT_PRIMARY_MODEL;
   const fallbackModel = env.GEMINI_FALLBACK_MODEL?.trim() || DEFAULT_FALLBACK_MODEL;
+  const speechPrimaryModel =
+    env.GEMINI_SPEECH_PRIMARY_MODEL?.trim() || DEFAULT_SPEECH_PRIMARY_MODEL;
+  const speechFallbackModel =
+    env.GEMINI_SPEECH_FALLBACK_MODEL?.trim() || DEFAULT_SPEECH_FALLBACK_MODEL;
 
   const translator: LyricTranslatorPort =
     overrides?.translator ??
@@ -113,10 +119,10 @@ export function createAppContainer(
   const speechInterpreter: SpeechInterpreterPort =
     overrides?.speechInterpreter ??
     new FallbackSpeechInterpreterDecorator(
-      new GeminiSpeechInterpreterAdapter(apiKey, primaryModel),
-      new GeminiSpeechInterpreterAdapter(apiKey, fallbackModel),
+      new GeminiSpeechInterpreterAdapter(apiKey, speechPrimaryModel),
+      new GeminiSpeechInterpreterAdapter(apiKey, speechFallbackModel),
       apiKey,
-      [primaryModel, fallbackModel],
+      [speechPrimaryModel, speechFallbackModel],
     );
 
   const meetingSummarizer: MeetingSummarizerPort =

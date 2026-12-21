@@ -12,7 +12,7 @@ interface MeetingSummaryPanelProps {
 }
 
 function formatSummaryPlainText(title: string, summary: MeetingSummary): string {
-  const sections: string[] = [`Notulen: ${title}`, "", `Ringkasan:\n${summary.overview}`];
+  const sections: string[] = [`Ringkasan: ${title}`, "", `Ikhtisar:\n${summary.overview}`];
 
   if (summary.keyPoints.length > 0) {
     sections.push("", "Poin Penting:", ...summary.keyPoints.map((p) => `- ${p}`));
@@ -47,14 +47,14 @@ export function MeetingSummaryPanel({
 
   return (
     <section
-      aria-label="Ringkasan AI Meeting"
+      aria-label="Ringkasan AI Live Translate"
       className="editorial-panel border border-[var(--line)] p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3.5">
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           <h2 className="font-editorial text-lg font-normal tracking-[-0.02em] text-[var(--ink)]">
-            Ringkasan & Notulen Meeting
+            Ringkasan Sesi
           </h2>
         </div>
 
@@ -72,7 +72,7 @@ export function MeetingSummaryPanel({
             ) : (
               <>
                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Salin Notulen</span>
+                <span>Salin Ringkasan</span>
               </>
             )}
           </button>

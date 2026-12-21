@@ -67,15 +67,15 @@ export function AuthCard({
 
       <main className="mx-auto flex w-full max-w-[72rem] flex-1 flex-col justify-center px-5 py-8 sm:px-10">
         <div className="font-mono-meta mb-8 flex items-center justify-between gap-4 text-[0.68rem] tracking-[0.04em] text-[var(--muted)]">
-          <span>AI live interpreter & lyric reader</span>
-          <span className="hidden sm:inline">Live meeting · Mandarin · lyrics · archive</span>
+          <span>AI live translate & lyric reader</span>
+          <span className="hidden sm:inline">Live translate · Mandarin · Indonesia · English</span>
         </div>
 
         <div className="grid w-full items-start gap-12 lg:grid-cols-[1.2fr_0.95fr] lg:gap-16">
           <section className="space-y-6">
             <div>
               <p className="mb-3 text-sm text-[var(--muted)]">
-                Pahami setiap percakapan meeting dan lirik dengan lebih tenang.
+                Pahami setiap percakapan dan lirik lintas bahasa dengan lebih cepat.
               </p>
               <h1 className="font-editorial m-0 text-[clamp(3rem,5.4vw,4.6rem)] leading-[0.96] font-normal tracking-[-0.055em] text-[var(--ink)]">
                 Voice
@@ -86,12 +86,12 @@ export function AuthCard({
             </div>
 
             <p className="max-w-lg text-[0.95rem] leading-relaxed text-[var(--ink-secondary)]">
-              Dengarkan dan terjemahkan meeting berbahasa Mandarin secara otomatis saat pembicara mulai berbicara, lengkap dengan Pinyin dan ringkasan rapat, atau nikmati ruang baca terjemahan lirik lagu baris demi baris.
+              Dengarkan dan terjemahkan percakapan Mandarin, Bahasa Indonesia, dan English secara otomatis saat pembicara mulai berbicara, lengkap dengan Pinyin dan ringkasan sesi, atau nikmati ruang baca terjemahan lirik lagu baris demi baris.
             </p>
 
             <div className="border-t border-[var(--line)] pt-5">
               <p className="font-mono-meta text-[0.66rem] tracking-[0.04em] text-[var(--muted)] uppercase">
-                Contoh terjemahan live meeting
+                Contoh Live Translate
               </p>
               <p className="font-editorial mt-2 text-lg font-normal tracking-[-0.02em] text-[var(--ink)]">
                 Mandarin <span className="text-[var(--accent)] italic">→ Bahasa Indonesia</span>

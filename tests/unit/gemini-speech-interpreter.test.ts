@@ -59,11 +59,64 @@ describe("GeminiSpeechInterpreterAdapter", () => {
     const [, init] = mockFetch.mock.calls[0]!;
     const body = JSON.parse(String(init?.body)) as {
       contents: Array<{ parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> }>;
+      generationConfig?: { thinkingConfig?: { thinkingBudget?: number }; maxOutputTokens?: number };
     };
     const parts = body.contents[0]?.parts ?? [];
     expect(parts[0]?.text).toContain("Halo semuanya");
     expect(parts[1]?.inlineData?.mimeType).toBe("audio/wav");
     expect(parts[1]?.inlineData?.data).toBe(SAMPLE_REQUEST.audioBase64);
+    expect(body.generationConfig?.thinkingConfig?.thinkingBudget).toBe(0);
+    expect(body.generationConfig?.maxOutputTokens).toBe(320);
+  });
+
+  it("retries without thinkingConfig if Gemini rejects thinking parameter with HTTP 400", async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "thinkingBudget is not supported" } }), {
+          status: 400,
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        isSpeech: true,
+                        detectedLang: "id",
+                        originalText: "Terima kasih banyak",
+                        romanization: "Fēicháng gǎnxiè",
+                        translatedText: "非常感谢",
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const adapter = new GeminiSpeechInterpreterAdapter("test-key", "gemini-2.5-flash-lite", mockFetch);
+    const result = await adapter.interpret({
+      ...SAMPLE_REQUEST,
+      sourceLang: "id",
+      targetLang: "zh",
+      directionMode: "one_way",
+    });
+
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    const secondBody = JSON.parse(String(mockFetch.mock.calls[1]?.[1]?.body)) as {
+      generationConfig?: { thinkingConfig?: unknown };
+    };
+    expect(secondBody.generationConfig?.thinkingConfig).toBeUndefined();
+    expect(result.translatedText).toBe("非常感谢");
+    expect(result.romanization).toBe("Fēicháng gǎnxiè");
   });
 
   it("returns isSpeech=false when Gemini reports silence or background noise", async () => {

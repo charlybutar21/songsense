@@ -46,7 +46,7 @@ export function LoginForm() {
       activeRoute="login"
       eyebrow="Akses akun"
       heading="Masuk ke VoiceSense"
-      subheading="Lanjutkan sesi terjemahan meeting Mandarin dan arsip lirik lagumu."
+      subheading="Lanjutkan sesi Live Translate dan arsip lirik lagumu."
       footerPrompt="Belum punya akun?"
       footerLinkLabel="Buat akun baru"
       footerLinkHref="/register"

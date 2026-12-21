@@ -44,12 +44,12 @@ describe("VadStateMachine", () => {
       expect(step.emitted).toBeNull();
     }
 
-    // 5th quiet frame (500ms total silence) -> emits full utterance including pre-roll
+    // 5th quiet frame (500ms total silence) -> emits utterance including pre-roll and trimmed trailing silence
     const finalStep = vad.processFrame(makeFrame(FRAME_100MS, 0.001));
     expect(finalStep.phase).toBe("listening");
     expect(finalStep.emitted).not.toBeNull();
-    // 300ms pre-roll + 400ms speech + 500ms silence = 1200ms
-    expect(finalStep.emitted?.durationMs).toBe(1200);
+    // 300ms pre-roll + 400ms speech + 120ms retained tail silence = 820ms (380ms dead air trimmed)
+    expect(finalStep.emitted?.durationMs).toBe(820);
   });
 
   it("discards brief clicks or coughs shorter than minSpeechMs", () => {

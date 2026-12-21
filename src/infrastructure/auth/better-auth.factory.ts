@@ -25,7 +25,7 @@ export function createAuth(env: AuthFactoryEnv, requestOrigin?: string) {
   const hasher = new WebCryptoPbkdf2Hasher(100_000);
 
   return betterAuth({
-    appName: "SongSense",
+    appName: "VoiceSense",
     baseURL,
     secret,
     database: drizzleAdapter(db, {

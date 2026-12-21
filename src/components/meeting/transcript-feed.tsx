@@ -90,8 +90,8 @@ export function TranscriptFeed({
         </p>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--muted)]">
           {isListening
-            ? "Begitu rekan meeting mulai berbicara lalu jeda sejenak, VoiceSense otomatis merekam dan menampilkan terjemahannya secara berurutan."
-            : "Pilih sumber audio (Mikrofon untuk ruangan atau Audio Tab untuk Zoom/Google Meet/Teams), lalu klik Mulai Mendengarkan."}
+            ? "Begitu pembicara mulai berbicara lalu jeda sejenak, VoiceSense otomatis merekam dan menampilkan terjemahannya secara berurutan."
+            : "Pilih sumber audio (Mikrofon untuk ruangan atau Audio Tab untuk Zoom/Google Meet/Teams), pilih pasangan bahasa, lalu klik Mulai Mendengarkan."}
         </p>
       </div>
     );

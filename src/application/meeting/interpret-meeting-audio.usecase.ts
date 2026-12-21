@@ -72,23 +72,28 @@ export class InterpretMeetingAudioUseCase {
       });
     }
 
-    const session = await this.deps.meetingRepo.findByIdForUser(input.sessionId, input.userId);
+    const [session, existingSegment, recentContext] = await Promise.all([
+      this.deps.meetingRepo.findSummaryByIdForUser(input.sessionId, input.userId),
+      cleanedKey
+        ? this.deps.meetingRepo.findSegmentByIdempotencyKey(input.userId, cleanedKey)
+        : Promise.resolve(null),
+      this.deps.meetingRepo.listRecentContextSegments(
+        input.sessionId,
+        input.userId,
+        MAX_MEETING_CONTEXT_SEGMENTS,
+      ),
+    ]);
+
     if (!session) {
-      throw new NotFoundError("Sesi meeting tidak ditemukan.");
+      throw new NotFoundError("Sesi Live Translate tidak ditemukan.");
     }
 
-    if (cleanedKey) {
-      const existingSegment = await this.deps.meetingRepo.findSegmentByIdempotencyKey(
-        input.userId,
-        cleanedKey,
-      );
-      if (existingSegment && existingSegment.sessionId === input.sessionId) {
-        return {
-          skipped: false,
-          segment: existingSegment,
-          created: false,
-        };
-      }
+    if (existingSegment && existingSegment.sessionId === input.sessionId) {
+      return {
+        skipped: false,
+        segment: existingSegment,
+        created: false,
+      };
     }
 
     await this.deps.rateLimiter.consumeOrThrow({
@@ -97,12 +102,6 @@ export class InterpretMeetingAudioUseCase {
       maxRequests: 40,
       windowSeconds: 60,
     });
-
-    const recentContext = await this.deps.meetingRepo.listRecentContextSegments(
-      input.sessionId,
-      input.userId,
-      MAX_MEETING_CONTEXT_SEGMENTS,
-    );
 
     const interpreted = await this.deps.interpreter.interpret({
       audioBase64: cleanedAudio,

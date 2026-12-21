@@ -13,14 +13,18 @@ on:
         required: false
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
     name: Typecheck, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,6 +52,7 @@ jobs:
     needs: verify
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -71,7 +76,7 @@ jobs:
             echo "configured=true" >> "$GITHUB_OUTPUT"
           else
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping Cloudflare deploy - set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets to enable automatic CD."
+            echo "::warning::Skipping Cloudflare auto-deploy: set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in GitHub Repository Secrets to enable automatic CD on push to main."
           fi
 
       - name: Apply Remote Cloudflare D1 Migrations
@@ -88,16 +93,17 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           npm run build
-          npm run deploy
+          npx wrangler deploy --config dist/server/wrangler.json
 
       - name: Smoke Test Production Readiness
         id: smoke_test
         if: steps.check_secrets.outputs.configured == 'true'
         env:
-          BASE_URL: ${{ vars.PROD_BASE_URL || 'https://songsense.charlymicolas21.workers.dev' }}
+          BASE_URL: ${{ vars.PROD_BASE_URL || 'https://voicesense.charlymicolas21.workers.dev' }}
         run: |
-          curl --fail --silent --show-error "${BASE_URL}/api/health/ready" | grep -q '"status":"ready"'
-          curl --fail --silent --show-error "${BASE_URL}/login" | grep -q 'VoiceSense'
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/api/health/ready" | grep -q '"status":"ready"'
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/icon.svg" | grep -q '>VS<'
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "${BASE_URL}/login" | grep -q 'VoiceSense'
 
       - name: Automatic Worker Rollback on Smoke Test Failure
         if: failure() && steps.check_secrets.outputs.configured == 'true' && steps.smoke_test.outcome == 'failure'

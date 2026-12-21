@@ -1,11 +1,27 @@
 export type MeetingDirectionMode = "one_way" | "two_way";
 export type MeetingAudioSource = "mic" | "tab" | "mixed";
-export type MeetingSourceLang = "zh" | "en" | "ja" | "ko" | "auto";
-export type MeetingTargetLang = "id" | "en";
+export type MeetingSourceLang = "zh" | "id" | "en";
+export type MeetingTargetLang = "zh" | "id" | "en";
+
+export interface LiveTranslatePair {
+  readonly id: string;
+  readonly sourceLang: MeetingSourceLang;
+  readonly targetLang: MeetingTargetLang;
+  readonly label: string;
+}
+
+export const LIVE_TRANSLATE_PAIRS: readonly LiveTranslatePair[] = [
+  { id: "zh-id", sourceLang: "zh", targetLang: "id", label: "Mandarin → Bahasa Indonesia" },
+  { id: "id-zh", sourceLang: "id", targetLang: "zh", label: "Bahasa Indonesia → Mandarin" },
+  { id: "id-en", sourceLang: "id", targetLang: "en", label: "Bahasa Indonesia → English" },
+  { id: "en-id", sourceLang: "en", targetLang: "id", label: "English → Bahasa Indonesia" },
+  { id: "zh-en", sourceLang: "zh", targetLang: "en", label: "Mandarin → English" },
+  { id: "en-zh", sourceLang: "en", targetLang: "zh", label: "English → Mandarin" },
+];
 
 export const MAX_AUDIO_BASE64_LENGTH = 5_500_000;
 export const MAX_MEETING_TITLE_LENGTH = 160;
-export const MAX_MEETING_CONTEXT_SEGMENTS = 5;
+export const MAX_MEETING_CONTEXT_SEGMENTS = 3;
 
 export const ALLOWED_AUDIO_MIME_TYPES = new Set<string>([
   "audio/wav",
@@ -65,18 +81,21 @@ export function normalizeAudioMimeType(rawMimeType: string): string {
 }
 
 export function parseSourceLang(value: string): MeetingSourceLang {
-  if (value === "zh" || value === "en" || value === "ja" || value === "ko" || value === "auto") {
+  if (value === "zh" || value === "id" || value === "en") {
     return value;
   }
   return "zh";
 }
 
 export function parseTargetLang(value: string): MeetingTargetLang {
-  return value === "en" ? "en" : "id";
+  if (value === "zh" || value === "id" || value === "en") {
+    return value;
+  }
+  return "id";
 }
 
 export function parseDirectionMode(value: string): MeetingDirectionMode {
-  return value === "one_way" ? "one_way" : "two_way";
+  return value === "two_way" ? "two_way" : "one_way";
 }
 
 export function parseAudioSource(value: string): MeetingAudioSource {
@@ -95,9 +114,9 @@ export function formatDefaultMeetingTitle(now: Date): string {
       minute: "2-digit",
       hour12: false,
     }).format(now);
-    return `Meeting ${formatted}`;
+    return `Live Translate ${formatted}`;
   } catch {
-    return `Meeting ${now.toISOString().slice(0, 16).replace("T", " ")}`;
+    return `Live Translate ${now.toISOString().slice(0, 16).replace("T", " ")}`;
   }
 }
 
@@ -112,11 +131,11 @@ export function getLanguageDisplayName(code: string): string {
       return "Mandarin";
     case "id":
     case "id-id":
-      return "Indonesia";
+      return "Bahasa Indonesia";
     case "en":
     case "en-us":
     case "en-gb":
-      return "Inggris";
+      return "English";
     case "ja":
       return "Jepang";
     case "ko":

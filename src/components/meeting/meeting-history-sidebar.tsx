@@ -71,7 +71,7 @@ export function MeetingHistorySidebar({
       <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-4">
         <div>
           <p className="font-mono-meta text-[0.68rem] tracking-[0.06em] text-[var(--muted)] uppercase">
-            Arsip Meeting
+            Arsip Live Translate
           </p>
           <p className="mt-0.5 text-xs text-[var(--muted)]">{items.length} sesi tersimpan</p>
         </div>
@@ -83,7 +83,7 @@ export function MeetingHistorySidebar({
               onCreateNew();
               onCloseMobile();
             }}
-            aria-label="Buat sesi meeting baru"
+            aria-label="Buat sesi Live Translate baru"
             className="pill-primary min-h-9 px-3.5 py-1.5 text-xs"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -94,7 +94,7 @@ export function MeetingHistorySidebar({
             ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
-            aria-label="Tutup panel arsip meeting"
+            aria-label="Tutup panel arsip Live Translate"
             className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -104,7 +104,7 @@ export function MeetingHistorySidebar({
 
       <div className="border-b border-[var(--line)] p-3.5">
         <label htmlFor="meeting-search-input" className="sr-only">
-          Cari judul sesi meeting
+          Cari judul sesi Live Translate
         </label>
         <div className="relative">
           <Search
@@ -116,13 +116,13 @@ export function MeetingHistorySidebar({
             type="search"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Cari judul meeting..."
+            placeholder="Cari judul sesi..."
             className="min-h-10 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] py-2 pr-3 pl-9 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
           />
         </div>
       </div>
 
-      <nav aria-label="Daftar sesi meeting" className="flex-1 overflow-y-auto px-3 py-3">
+      <nav aria-label="Daftar sesi Live Translate" className="flex-1 overflow-y-auto px-3 py-3">
         {errorMessage ? (
           <div
             role="alert"
@@ -138,11 +138,11 @@ export function MeetingHistorySidebar({
         ) : items.length === 0 ? (
           <div className="px-2 py-8">
             <p className="font-editorial text-base text-[var(--ink)]">
-              {searchQuery.trim() ? "Sesi meeting tidak ditemukan" : "Belum ada arsip meeting"}
+              {searchQuery.trim() ? "Sesi tidak ditemukan" : "Belum ada arsip Live Translate"}
             </p>
             <p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">
               {searchQuery.trim()
-                ? "Coba kata kunci judul rapat yang lain."
+                ? "Coba kata kunci judul sesi yang lain."
                 : "Tekan Mulai Mendengarkan untuk langsung membuat sesi baru dan menyimpan transkrip otomatis di sini."}
             </p>
           </div>
@@ -230,13 +230,13 @@ export function MeetingHistorySidebar({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Arsip sesi meeting"
+          aria-label="Arsip sesi Live Translate"
           className="fixed inset-0 z-50 flex lg:hidden"
         >
           <div className="w-80 max-w-[85vw] border-r border-[var(--line)]">{content}</div>
           <button
             type="button"
-            aria-label="Tutup arsip meeting"
+            aria-label="Tutup arsip Live Translate"
             onClick={onCloseMobile}
             className="flex-1 bg-black/45"
           />

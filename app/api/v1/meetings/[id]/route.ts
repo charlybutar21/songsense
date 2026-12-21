@@ -10,8 +10,8 @@ import {
 
 const updateMeetingBodySchema = z.object({
   title: z.string().optional(),
-  sourceLang: z.enum(["zh", "en", "ja", "ko", "auto"]).optional(),
-  targetLang: z.enum(["id", "en"]).optional(),
+  sourceLang: z.enum(["zh", "id", "en"]).optional(),
+  targetLang: z.enum(["zh", "id", "en"]).optional(),
   directionMode: z.enum(["one_way", "two_way"]).optional(),
 });
 

@@ -14,9 +14,9 @@ import {
 
 const createMeetingBodySchema = z.object({
   title: z.string().optional(),
-  sourceLang: z.enum(["zh", "en", "ja", "ko", "auto"]).optional().default("zh"),
-  targetLang: z.enum(["id", "en"]).optional().default("id"),
-  directionMode: z.enum(["one_way", "two_way"]).optional().default("two_way"),
+  sourceLang: z.enum(["zh", "id", "en"]).optional().default("zh"),
+  targetLang: z.enum(["zh", "id", "en"]).optional().default("id"),
+  directionMode: z.enum(["one_way", "two_way"]).optional().default("one_way"),
 });
 
 export async function GET(request: Request): Promise<Response> {

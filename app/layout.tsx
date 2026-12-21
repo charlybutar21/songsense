@@ -2,9 +2,13 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VoiceSense - Live Meeting Translation & Terjemahan Lirik AI",
+  title: "VoiceSense - Live Translate & Terjemahan Lirik AI",
   description:
-    "Asisten AI untuk menerjemahkan percakapan meeting Mandarin secara otomatis dan real-time, lengkap dengan ringkasan rapat, serta ruang baca terjemahan lirik lagu.",
+    "Asisten AI untuk Live Translate percakapan Mandarin, Bahasa Indonesia, dan English secara otomatis dan cepat, lengkap dengan ringkasan sesi, serta ruang baca terjemahan lirik lagu.",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: [{ url: "/icon.svg", type: "image/svg+xml" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -21,6 +25,7 @@ export default function RootLayout({
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
+        <link rel="icon" type="image/svg+xml" href="/icon.svg" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

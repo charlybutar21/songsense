@@ -43,7 +43,7 @@ export class CreateMeetingSessionUseCase {
       title,
       sourceLang: input.sourceLang ?? "zh",
       targetLang: input.targetLang ?? "id",
-      directionMode: input.directionMode ?? "two_way",
+      directionMode: input.directionMode ?? "one_way",
       now,
     });
   }

@@ -95,6 +95,26 @@ export class D1MeetingSessionRepository implements MeetingSessionRepository {
     return { items, nextCursor };
   }
 
+  public async findSummaryByIdForUser(
+    sessionId: string,
+    userId: string,
+  ): Promise<MeetingSessionSummary | null> {
+    const sessionRows = await this.db
+      .select()
+      .from(meetingSessions)
+      .where(
+        and(
+          eq(meetingSessions.id, sessionId),
+          eq(meetingSessions.userId, userId),
+          isNull(meetingSessions.deletedAt),
+        ),
+      )
+      .limit(1);
+
+    const sessionRow = sessionRows[0];
+    return sessionRow ? mapSessionSummary(sessionRow) : null;
+  }
+
   public async findByIdForUser(
     sessionId: string,
     userId: string,

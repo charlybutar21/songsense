@@ -97,10 +97,10 @@ export const useMeetingStore = create<MeetingState>((set) => ({
   audioSource: "mic",
   sourceLang: "zh",
   targetLang: "id",
-  directionMode: "two_way",
+  directionMode: "one_way",
   showPinyin: true,
   speechThreshold: 0.016,
-  silenceHangoverMs: 1050,
+  silenceHangoverMs: 550,
 
   setInitialSessions: (sessions, nextCursor) => set({ sessions, nextCursor }),
   setSessionsList: (sessions, nextCursor) => set({ sessions, nextCursor }),

@@ -14,6 +14,8 @@ export interface VadConfig {
   readonly silenceHangoverMs: number;
   /** Hard cap on a single utterance so long monologues still stream translations periodically. */
   readonly maxUtteranceMs: number;
+  /** Tail silence kept after the last speech frame to trim dead air and shrink WAV uploads. */
+  readonly trailingSilenceKeepMs?: number;
 }
 
 export interface EmittedUtterance {
@@ -31,10 +33,11 @@ export interface VadStepResult {
 export const DEFAULT_VAD_CONFIG: VadConfig = {
   sampleRate: TARGET_AUDIO_SAMPLE_RATE,
   speechThreshold: 0.016,
-  preRollMs: 500,
-  minSpeechMs: 320,
-  silenceHangoverMs: 1050,
-  maxUtteranceMs: 12_000,
+  preRollMs: 250,
+  minSpeechMs: 250,
+  silenceHangoverMs: 550,
+  maxUtteranceMs: 6_500,
+  trailingSilenceKeepMs: 120,
 };
 
 export function computeRms(samples: Float32Array): number {
@@ -134,7 +137,8 @@ export class VadStateMachine {
     const totalRecordedMs = (this.recordingSamples / this.config.sampleRate) * 1000;
 
     if (this.silenceMs >= this.config.silenceHangoverMs) {
-      const emitted = this.finalizeCurrentUtterance();
+      const trimMs = Math.max(0, this.silenceMs - (this.config.trailingSilenceKeepMs ?? 120));
+      const emitted = this.finalizeCurrentUtterance(trimMs);
       return {
         phase: this.phase,
         rms,
@@ -144,7 +148,7 @@ export class VadStateMachine {
     }
 
     if (totalRecordedMs >= this.config.maxUtteranceMs) {
-      const emitted = this.finalizeCurrentUtterance();
+      const emitted = this.finalizeCurrentUtterance(0);
       return {
         phase: this.phase,
         rms,
@@ -171,9 +175,17 @@ export class VadStateMachine {
     return this.finalizeCurrentUtterance();
   }
 
-  private finalizeCurrentUtterance(): EmittedUtterance | null {
+  private finalizeCurrentUtterance(trimTrailingMs = 0): EmittedUtterance | null {
     const shouldEmit = this.voicedMs >= this.config.minSpeechMs && this.recordingSamples > 0;
-    const merged = shouldEmit ? mergeFloat32Chunks(this.recordingChunks, this.recordingSamples) : null;
+    let merged: Float32Array | null = null;
+    if (shouldEmit) {
+      const fullMerged = mergeFloat32Chunks(this.recordingChunks, this.recordingSamples);
+      const trimSamples = Math.min(
+        Math.max(0, Math.round((trimTrailingMs / 1000) * this.config.sampleRate)),
+        Math.max(0, fullMerged.length - Math.round((this.config.minSpeechMs / 1000) * this.config.sampleRate)),
+      );
+      merged = trimSamples > 0 ? fullMerged.subarray(0, fullMerged.length - trimSamples) : fullMerged;
+    }
     const durationMs = merged ? Math.round((merged.length / this.config.sampleRate) * 1000) : 0;
 
     this.phase = "listening";

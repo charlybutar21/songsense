@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeftRight,
   Check,
   Copy,
   Edit3,
@@ -18,6 +19,7 @@ import { MeetingSummaryPanel } from "@/src/components/meeting/meeting-summary-pa
 import { TranscriptFeed } from "@/src/components/meeting/transcript-feed";
 import {
   getLanguageDisplayName,
+  LIVE_TRANSLATE_PAIRS,
   type MeetingAudioSource,
   type MeetingDirectionMode,
   type MeetingSourceLang,
@@ -255,7 +257,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       setIsEditingTitle(false);
     } catch (error) {
       setErrorMessage(
-        error instanceof Error ? error.message : "Gagal memperbarui judul meeting.",
+        error instanceof Error ? error.message : "Gagal memperbarui judul sesi.",
       );
     }
   }
@@ -273,7 +275,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
         return;
       }
       setErrorMessage(
-        error instanceof Error ? error.message : "Gagal membuat ringkasan meeting.",
+        error instanceof Error ? error.message : "Gagal membuat ringkasan sesi.",
       );
     } finally {
       setSummarizing(false);
@@ -315,13 +317,13 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-5">
         <div className="min-w-0 flex-1">
           <p className="font-mono-meta text-[0.68rem] tracking-[0.06em] text-[var(--muted)] uppercase">
-            Live Meeting Interpreter
+            Live Translate
           </p>
 
           {activeSession && isEditingTitle ? (
             <form onSubmit={handleSaveTitle} className="mt-1.5 flex flex-wrap items-center gap-2">
               <label htmlFor="meeting-title-edit" className="sr-only">
-                Judul sesi meeting
+                Judul sesi Live Translate
               </label>
               <input
                 id="meeting-title-edit"
@@ -346,7 +348,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           ) : (
             <div className="mt-1 flex items-center gap-2">
               <h1 className="font-editorial truncate text-2xl font-normal tracking-[-0.03em] text-[var(--ink)] sm:text-3xl">
-                {activeSession ? activeSession.title : "Terjemahan Meeting Otomatis"}
+                {activeSession ? activeSession.title : "Live Translate"}
               </h1>
               {activeSession ? (
                 <button
@@ -355,7 +357,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                     setTitleDraft(activeSession.title);
                     setIsEditingTitle(true);
                   }}
-                  aria-label="Ubah judul meeting"
+                  aria-label="Ubah judul sesi"
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                 >
                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -365,8 +367,8 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
           )}
 
           <p className="mt-1.5 text-sm text-[var(--muted)]">
-            Saat rekan berbicara, VoiceSense otomatis mendeteksi suara, merekam kalimat, lalu
-            menampilkan terjemahannya secara real-time.
+            VoiceSense otomatis mendeteksi suara dan menerjemahkan percakapan Mandarin, Bahasa
+            Indonesia, dan English secara real-time.
           </p>
         </div>
 
@@ -379,7 +381,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--accent)] bg-[var(--accent-soft)] px-3.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--paper)] disabled:opacity-50"
             >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isSummarizing ? "Meringkas..." : "Ringkas Meeting"}</span>
+              <span>{isSummarizing ? "Meringkas..." : "Ringkas Sesi"}</span>
             </button>
 
             <button
@@ -426,7 +428,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               <button
                 type="button"
                 onClick={() => setConfirmDelete(true)}
-                aria-label="Hapus sesi meeting ini"
+                aria-label="Hapus sesi Live Translate ini"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--danger)] hover:text-[var(--danger)]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -554,57 +556,59 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
             </div>
             {audioSource !== "mic" ? (
               <p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">
-                Tips meeting online: saat jendela pilihan browser muncul, pilih tab Zoom/Google
-                Meet/Teams lalu centang <strong>Share tab audio / Bagikan audio tab</strong>.
+                Tips audio tab: saat jendela pilihan browser muncul, pilih tab Zoom/Google
+                Meet/Teams/YouTube lalu centang <strong>Share tab audio / Bagikan audio tab</strong>.
               </p>
             ) : null}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3">
             <div>
               <label
-                htmlFor="meeting-source-lang"
+                htmlFor="live-translate-pair"
                 className="font-mono-meta mb-1.5 block text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase"
               >
-                Bahasa Lawan Bicara
+                Bahasa Terjemahan
               </label>
-              <select
-                id="meeting-source-lang"
-                value={sourceLang}
-                onChange={(e) =>
-                  void handlePersistSettings({ sourceLang: e.target.value as MeetingSourceLang })
-                }
-                className="min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)]"
-              >
-                <option value="zh">Mandarin (中文)</option>
-                <option value="en">Inggris</option>
-                <option value="ja">Jepang</option>
-                <option value="ko">Korea</option>
-                <option value="auto">Deteksi Otomatis</option>
-              </select>
+              <div className="flex items-center gap-2">
+                <select
+                  id="live-translate-pair"
+                  value={`${sourceLang}-${targetLang}`}
+                  onChange={(e) => {
+                    const selected = LIVE_TRANSLATE_PAIRS.find((p) => p.id === e.target.value);
+                    if (selected) {
+                      void handlePersistSettings({
+                        sourceLang: selected.sourceLang,
+                        targetLang: selected.targetLang,
+                      });
+                    }
+                  }}
+                  className="min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)]"
+                >
+                  {LIVE_TRANSLATE_PAIRS.map((pair) => (
+                    <option key={pair.id} value={pair.id}>
+                      {pair.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handlePersistSettings({
+                      sourceLang: targetLang,
+                      targetLang: sourceLang,
+                    })
+                  }
+                  title="Tukar arah bahasa"
+                  aria-label="Tukar arah bahasa"
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded border border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink-secondary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                >
+                  <ArrowLeftRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="meeting-target-lang"
-                className="font-mono-meta mb-1.5 block text-[0.66rem] tracking-[0.05em] text-[var(--muted)] uppercase"
-              >
-                Terjemahkan Ke
-              </label>
-              <select
-                id="meeting-target-lang"
-                value={targetLang}
-                onChange={(e) =>
-                  void handlePersistSettings({ targetLang: e.target.value as MeetingTargetLang })
-                }
-                className="min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)]"
-              >
-                <option value="id">Bahasa Indonesia</option>
-                <option value="en">English</option>
-              </select>
-            </div>
-
-            <div className="col-span-2 flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -621,19 +625,21 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 >
                   {directionMode === "two_way"
                     ? `Dua Arah (${getLanguageDisplayName(sourceLang)} ↔ ${getLanguageDisplayName(targetLang)})`
-                    : `Satu Arah (→ ${getLanguageDisplayName(targetLang)})`}
+                    : `Satu Arah (${getLanguageDisplayName(sourceLang)} → ${getLanguageDisplayName(targetLang)})`}
                 </button>
               </div>
 
-              <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
-                <input
-                  type="checkbox"
-                  checked={showPinyin}
-                  onChange={(e) => setShowPinyin(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                Tampilkan Pinyin
-              </label>
+              {sourceLang === "zh" || targetLang === "zh" ? (
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-secondary)]">
+                  <input
+                    type="checkbox"
+                    checked={showPinyin}
+                    onChange={(e) => setShowPinyin(e.target.checked)}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  Tampilkan Pinyin
+                </label>
+              ) : null}
             </div>
           </div>
         </div>
@@ -676,9 +682,9 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               <input
                 id="vad-silence"
                 type="range"
-                min={700}
-                max={1800}
-                step={100}
+                min={350}
+                max={1500}
+                step={50}
                 value={silenceHangoverMs}
                 onChange={(e) => setSilenceHangoverMs(Number.parseInt(e.target.value, 10))}
                 className="mt-2 w-full accent-[var(--accent)]"

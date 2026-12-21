@@ -165,7 +165,7 @@ export function WorkspaceShell({
           return;
         }
         setMeetingListError(
-          error instanceof Error ? error.message : "Gagal memuat daftar sesi meeting.",
+          error instanceof Error ? error.message : "Gagal memuat daftar sesi Live Translate.",
         );
       } finally {
         setLoadingMeetings(false);
@@ -227,7 +227,7 @@ export function WorkspaceShell({
         return;
       }
       setMeetingErrorMessage(
-        error instanceof Error ? error.message : "Gagal membuka sesi meeting.",
+        error instanceof Error ? error.message : "Gagal membuka sesi Live Translate.",
       );
     } finally {
       setLoadingMeetingDetail(false);
@@ -240,7 +240,7 @@ export function WorkspaceShell({
       removeSession(sessionId);
     } catch (error) {
       setMeetingErrorMessage(
-        error instanceof Error ? error.message : "Gagal menghapus sesi meeting.",
+        error instanceof Error ? error.message : "Gagal menghapus sesi Live Translate.",
       );
     }
   }
@@ -338,7 +338,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setMobileHistoryOpen(true)}
-              aria-label={activeTab === "meeting" ? "Buka arsip meeting" : "Buka arsip lirik"}
+              aria-label={activeTab === "meeting" ? "Buka arsip Live Translate" : "Buka arsip lirik"}
               aria-expanded={mobileHistoryOpen}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
             >
@@ -377,7 +377,7 @@ export function WorkspaceShell({
               }`}
             >
               <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Live Meeting</span>
+              <span>Live Translate</span>
               {captureStatus !== "idle" ? (
                 <span
                   aria-label="Sedang mendengarkan"
@@ -444,7 +444,7 @@ export function WorkspaceShell({
 
               <main className="flex-1 px-5 py-7 sm:px-10 sm:py-10">
                 {isLoadingMeetingDetail ? (
-                  <ReadingSkeleton label="Membuka arsip sesi meeting..." />
+                  <ReadingSkeleton label="Membuka arsip sesi Live Translate..." />
                 ) : (
                   <LiveMeetingWorkspace onDeleteActive={handleDeleteMeeting} />
                 )}

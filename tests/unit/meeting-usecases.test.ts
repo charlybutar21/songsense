@@ -15,6 +15,7 @@ function createMockRepo(session: MeetingSessionDetail | null): MeetingSessionRep
     createSession: vi.fn(),
     listByUser: vi.fn(),
     findByIdForUser: vi.fn().mockResolvedValue(session),
+    findSummaryByIdForUser: vi.fn().mockResolvedValue(session),
     findSegmentByIdempotencyKey: vi.fn().mockResolvedValue(null),
     listRecentContextSegments: vi.fn().mockResolvedValue([]),
     appendSegment: vi.fn().mockImplementation(async (input) => ({

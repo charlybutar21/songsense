@@ -55,7 +55,7 @@ export function RegisterForm() {
       activeRoute="register"
       eyebrow="Pendaftaran"
       heading="Buat akun baru"
-      subheading="Mulai terjemahan live meeting Mandarin, ringkasan rapat, dan arsip lirik lagumu."
+      subheading="Mulai Live Translate (Mandarin, Bahasa Indonesia, English) dan arsip lirik lagumu."
       footerPrompt="Sudah punya akun?"
       footerLinkLabel="Masuk di sini"
       footerLinkHref="/login"

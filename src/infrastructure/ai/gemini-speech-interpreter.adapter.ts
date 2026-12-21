@@ -9,7 +9,8 @@ import type {
 import { discoverGeminiModels } from "@/src/infrastructure/ai/auto-discover-gemini.decorator";
 
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const REQUEST_TIMEOUT_MS = 25_000;
+const REQUEST_TIMEOUT_MS = 12_000;
+const MAX_SPEECH_OUTPUT_TOKENS = 320;
 
 const speechPayloadSchema = z.object({
   isSpeech: z.boolean(),
@@ -49,49 +50,28 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
     const endpoint = `${GEMINI_API_BASE}/${encodeURIComponent(this.modelName)}:generateContent`;
     const systemInstruction = buildSpeechSystemPrompt(request);
     const userPrompt = buildSpeechUserPrompt(request);
+    const thinkingConfig = buildThinkingConfig(this.modelName);
 
-    let response: Response;
-    try {
-      response = await this.fetchImpl(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": this.apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemInstruction }],
-          },
-          contents: [
-            {
-              role: "user",
-              parts: [
-                { text: userPrompt },
-                {
-                  inlineData: {
-                    mimeType: request.mimeType,
-                    data: request.audioBase64,
-                  },
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.15,
-            responseMimeType: "application/json",
-            responseSchema: GEMINI_SPEECH_RESPONSE_SCHEMA,
-          },
-        }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-    } catch (error) {
-      const isAbort = error instanceof Error && error.name === "TimeoutError";
-      throw new AiProviderError(
-        isAbort
-          ? "Waktu tunggu layanan Gemini Audio habis. Silakan coba lagi."
-          : "Gagal terhubung ke layanan Gemini API.",
-        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
-      );
+    let response = await this.sendGenerateContentRequest(
+      endpoint,
+      systemInstruction,
+      userPrompt,
+      request,
+      thinkingConfig,
+    );
+
+    // If a model alias rejects thinkingConfig with HTTP 400, retry once without thinkingConfig.
+    if (response.status === 400 && thinkingConfig) {
+      const errorPreview = await response.clone().text().catch(() => "");
+      if (/thinking/i.test(errorPreview)) {
+        response = await this.sendGenerateContentRequest(
+          endpoint,
+          systemInstruction,
+          userPrompt,
+          request,
+          undefined,
+        );
+      }
     }
 
     if (!response.ok) {
@@ -167,6 +147,63 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
       translatedText,
       modelUsed: this.modelName,
     };
+  }
+
+  private async sendGenerateContentRequest(
+    endpoint: string,
+    systemInstruction: string,
+    userPrompt: string,
+    request: SpeechInterpretRequest,
+    thinkingConfig?: Record<string, unknown>,
+  ): Promise<Response> {
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0.1,
+      maxOutputTokens: MAX_SPEECH_OUTPUT_TOKENS,
+      responseMimeType: "application/json",
+      responseSchema: GEMINI_SPEECH_RESPONSE_SCHEMA,
+    };
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
+
+    try {
+      return await this.fetchImpl(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: systemInstruction }],
+          },
+          contents: [
+            {
+              role: "user",
+              parts: [
+                { text: userPrompt },
+                {
+                  inlineData: {
+                    mimeType: request.mimeType,
+                    data: request.audioBase64,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig,
+        }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      const isAbort = error instanceof Error && error.name === "TimeoutError";
+      throw new AiProviderError(
+        isAbort
+          ? "Waktu tunggu layanan Gemini Audio habis. Silakan coba lagi."
+          : "Gagal terhubung ke layanan Gemini API.",
+        { status: 504, code: "AI_NETWORK_ERROR", retryable: true },
+      );
+    }
   }
 }
 
@@ -288,49 +325,56 @@ async function throwMappedAudioError(response: Response): Promise<never> {
   });
 }
 
+function buildThinkingConfig(modelName: string): Record<string, unknown> | undefined {
+  const lowered = modelName.toLowerCase();
+  if (/gemini-3/i.test(lowered)) {
+    return { thinkingLevel: "MINIMAL" };
+  }
+  if (/gemini-2\.5|flash-latest|flash-lite-latest/i.test(lowered)) {
+    return { thinkingBudget: 0 };
+  }
+  return undefined;
+}
+
 function buildSpeechSystemPrompt(request: SpeechInterpretRequest): string {
   const sourceName = getLanguageDisplayName(request.sourceLang);
   const targetName = getLanguageDisplayName(request.targetLang);
+  const involvesMandarin = request.sourceLang === "zh" || request.targetLang === "zh";
 
   const directionRule =
     request.directionMode === "two_way"
-      ? [
-          `Mode DUA ARAH (${sourceName} <-> ${targetName}):`,
-          `- Jika pembicara berbicara dalam ${sourceName} (atau bahasa asing lain selain ${targetName}), terjemahkan secara natural dan profesional ke Bahasa ${targetName}.`,
-          `- Jika pembicara berbicara dalam Bahasa ${targetName}, terjemahkan secara natural dan profesional ke Bahasa ${sourceName === "Otomatis" ? "Mandarin (Simplified Chinese)" : sourceName}.`,
-        ].join("\n")
-      : `Mode SATU ARAH: Selalu terjemahkan ucapan dari audio ke dalam Bahasa ${targetName} yang natural, jelas, dan cocok untuk konteks meeting bisnis/teknis.`;
+      ? `TWO-WAY (${sourceName} <-> ${targetName}): If speaker speaks ${sourceName}, translate naturally to ${targetName}. If speaker speaks ${targetName}, translate naturally to ${sourceName}.`
+      : `ONE-WAY (${sourceName} -> ${targetName}): Transcribe the ${sourceName} speech and translate naturally to ${targetName}.`;
 
   return [
-    "Kamu adalah juru bahasa (simultaneous interpreter) meeting bisnis dan teknis profesional.",
-    "Tugasmu: dengarkan segmen audio singkat dari meeting, transkripsikan ucapan aslinya secara akurat, lalu berikan terjemahan yang alami, lugas, dan tepat konteks.",
-    "Aturan wajib:",
-    "1. Jika audio hanya berisi keheningan, noise latar, batuk, klik keyboard, atau tidak ada ucapan manusia yang bermakna, WAJIB kembalikan isSpeech=false dengan originalText='' dan translatedText=''. JANGAN mengarang ucapan!",
-    "2. Jika pembicara berbicara Bahasa Mandarin (zh), tulis originalText dalam aksara Mandarin Sederhana (Simplified Chinese / 汉字) yang akurat, dan pertahankan istilah teknis/bisnis Inggris (seperti API, deadline, server, budget, KPI) sebagaimana diucapkan (code-switching).",
-    "3. Isi field 'romanization' dengan Pinyin bernada (contoh: 'Wǒmen míngtiān kāihuì') apabila ucapan asli ATAU hasil terjemahannya berbahasa Mandarin. Jika tidak ada Bahasa Mandarin, isi romanization=null.",
-    "4. Gunakan 'detectedLang' berupa kode ISO pendek ('zh', 'id', 'en', 'ja', 'ko').",
+    "You are a fast, accurate simultaneous speech interpreter.",
+    "Listen to the short audio clip, transcribe original speech accurately, and translate naturally.",
+    "Rules:",
+    "1. If audio is silence, noise, coughs, or has no intelligible speech, return isSpeech=false, originalText='', translatedText=''. Never hallucinate.",
+    "2. Keep technical/brand terms (API, KPI, deadline, server, etc.) natural as spoken.",
+    involvesMandarin
+      ? "3. For Mandarin (zh), use Simplified Chinese (汉字) and fill 'romanization' with tone-marked Pinyin (e.g. 'Wǒmen míngtiān kāihuì') whenever originalText OR translatedText is Mandarin; otherwise romanization=null."
+      : "3. Set romanization=null.",
+    "4. Set 'detectedLang' to short ISO code ('zh', 'id', or 'en').",
     `5. ${directionRule}`,
-    "6. Jangan menambahkan penjelasan meta, catatan penerjemah, atau tanda kutip pembungkus. Hindari em dash.",
+    "6. Output JSON only, no notes or quotes.",
   ].join("\n");
 }
 
 function buildSpeechUserPrompt(request: SpeechInterpretRequest): string {
   if (request.recentContext.length === 0) {
-    return "Transkripsikan dan terjemahkan segmen audio meeting berikut ini sesuai aturan sistem.";
+    return "Transcribe and translate this audio.";
   }
 
   const contextLines = request.recentContext
-    .map(
-      (turn, idx) =>
-        `${idx + 1}. [${turn.detectedLang}] ${turn.originalText} => ${turn.translatedText}`,
-    )
+    .map((turn, idx) => `${idx + 1}. [${turn.detectedLang}] ${turn.originalText} => ${turn.translatedText}`)
     .join("\n");
 
   return [
-    "Konteks beberapa ucapan terakhir dalam meeting ini (hanya sebagai referensi istilah dan alur percakapan, JANGAN diulang di output):",
-    "<RECENT_MEETING_CONTEXT>",
+    "Recent context (reference only, DO NOT repeat):",
+    "<CONTEXT>",
     contextLines,
-    "</RECENT_MEETING_CONTEXT>",
-    "Sekarang transkripsikan dan terjemahkan HANYA audio baru yang dilampirkan ini.",
+    "</CONTEXT>",
+    "Transcribe and translate ONLY the new attached audio.",
   ].join("\n");
 }

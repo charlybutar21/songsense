@@ -14,8 +14,8 @@ const interpretSegmentBodySchema = z.object({
   mimeType: z.string().default("audio/wav"),
   audioSource: z.enum(["mic", "tab", "mixed"]).optional().default("mic"),
   durationMs: z.number().min(0).max(60_000).optional().default(0),
-  sourceLang: z.enum(["zh", "en", "ja", "ko", "auto"]).optional(),
-  targetLang: z.enum(["id", "en"]).optional(),
+  sourceLang: z.enum(["zh", "id", "en"]).optional(),
+  targetLang: z.enum(["zh", "id", "en"]).optional(),
   directionMode: z.enum(["one_way", "two_way"]).optional(),
 });
 

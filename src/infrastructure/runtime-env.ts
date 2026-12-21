@@ -7,6 +7,8 @@ export interface AppRuntimeEnv {
   readonly BETTER_AUTH_URL?: string;
   readonly GEMINI_PRIMARY_MODEL?: string;
   readonly GEMINI_FALLBACK_MODEL?: string;
+  readonly GEMINI_SPEECH_PRIMARY_MODEL?: string;
+  readonly GEMINI_SPEECH_FALLBACK_MODEL?: string;
 }
 
 export function getRuntimeEnv(): AppRuntimeEnv {
@@ -22,5 +24,9 @@ export function getRuntimeEnv(): AppRuntimeEnv {
     BETTER_AUTH_URL: raw.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL,
     GEMINI_PRIMARY_MODEL: raw.GEMINI_PRIMARY_MODEL ?? process.env.GEMINI_PRIMARY_MODEL,
     GEMINI_FALLBACK_MODEL: raw.GEMINI_FALLBACK_MODEL ?? process.env.GEMINI_FALLBACK_MODEL,
+    GEMINI_SPEECH_PRIMARY_MODEL:
+      raw.GEMINI_SPEECH_PRIMARY_MODEL ?? process.env.GEMINI_SPEECH_PRIMARY_MODEL,
+    GEMINI_SPEECH_FALLBACK_MODEL:
+      raw.GEMINI_SPEECH_FALLBACK_MODEL ?? process.env.GEMINI_SPEECH_FALLBACK_MODEL,
   };
 }
