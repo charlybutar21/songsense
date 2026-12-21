@@ -23,6 +23,7 @@ export async function GET(request: Request): Promise<Response> {
     const url = new URL(request.url);
     const query = url.searchParams.get("q") ?? undefined;
     const cursor = url.searchParams.get("cursor") ?? undefined;
+    const sort = url.searchParams.get("sort") ?? undefined;
     const limitRaw = url.searchParams.get("limit");
     const limit = limitRaw ? Number.parseInt(limitRaw, 10) : undefined;
 
@@ -30,6 +31,7 @@ export async function GET(request: Request): Promise<Response> {
       userId: user.id,
       query,
       cursor,
+      sort,
       limit: Number.isFinite(limit) ? limit : undefined,
     });
 
@@ -37,6 +39,7 @@ export async function GET(request: Request): Promise<Response> {
       {
         items: page.items.map(toHistorySummaryDto),
         nextCursor: page.nextCursor,
+        totalCount: page.totalCount,
       },
       200,
       correlationId,

@@ -17,6 +17,7 @@ import type {
   UserHistoryDetail,
   UserHistorySummary,
 } from "@/src/domain/entities/translation";
+import type { HistorySortOption } from "@/src/domain/services/history-organizer.service";
 import type { IndexedTranslationEntry } from "@/src/domain/services/line-alignment.service";
 import type { NormalizedLyrics } from "@/src/domain/value-objects/normalized-lyrics";
 
@@ -52,6 +53,7 @@ export interface TranslationCatalogRepository {
 export interface HistoryListPage {
   readonly items: readonly UserHistorySummary[];
   readonly nextCursor: string | null;
+  readonly totalCount: number;
 }
 
 export interface AttachUserHistoryInput {
@@ -74,6 +76,7 @@ export interface UserHistoryRepository {
     readonly query?: string;
     readonly cursor?: string;
     readonly limit: number;
+    readonly sort?: HistorySortOption;
   }): Promise<HistoryListPage>;
   findByIdForUser(historyId: string, userId: string): Promise<UserHistoryDetail | null>;
   updateMetadataForUser(params: {

@@ -33,6 +33,7 @@ export default async function HomePage() {
       user={sessionUser}
       initialHistory={initialLyricsPage.items.map(toHistorySummaryDto)}
       initialNextCursor={initialLyricsPage.nextCursor}
+      initialHistoryTotalCount={initialLyricsPage.totalCount}
       initialMeetings={initialMeetingsPage.items.map(toMeetingSessionSummaryDto)}
       initialMeetingsNextCursor={initialMeetingsPage.nextCursor}
     />

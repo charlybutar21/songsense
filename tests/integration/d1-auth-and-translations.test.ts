@@ -186,12 +186,16 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
     expect(resultB.item.id).not.toBe(resultA.item.id);
     expect(stubTranslator.translate).toHaveBeenCalledTimes(1);
 
-    // 6. Search & list isolation
+    // 6. Search, sort, totalCount & list isolation
     const listA = await container.listUserHistory.execute({
       userId: userA!.id,
       query: "coldplay",
+      sort: "artist_asc",
+      limit: 10,
     });
     expect(listA.items).toHaveLength(1);
+    expect(listA.totalCount).toBe(1);
+    expect(listA.nextCursor).toBeNull();
     expect(listA.items[0]?.id).toBe(resultA.item.id);
 
     // 7. Anti-IDOR on real D1: User A cannot read, edit, or delete User B's history

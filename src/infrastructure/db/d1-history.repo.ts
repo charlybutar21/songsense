@@ -1,15 +1,20 @@
-import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
-import type {
-  EffectiveConfidence,
-  UserHistoryDetail,
-  UserHistorySummary,
+import {
+  UNKNOWN_ARTIST,
+  type EffectiveConfidence,
+  type UserHistoryDetail,
+  type UserHistorySummary,
 } from "@/src/domain/entities/translation";
 import type {
   AttachUserHistoryInput,
   HistoryListPage,
   UserHistoryRepository,
 } from "@/src/domain/ports";
+import {
+  parseHistorySort,
+  type HistorySortOption,
+} from "@/src/domain/services/history-organizer.service";
 import {
   parseConfidence,
   parseSongMeaningJson,
@@ -103,18 +108,13 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
     readonly query?: string;
     readonly cursor?: string;
     readonly limit: number;
+    readonly sort?: HistorySortOption;
   }): Promise<HistoryListPage> {
-    const conditions = [
+    const sortBy = parseHistorySort(params.sort);
+    const baseConditions = [
       eq(userHistories.userId, params.userId),
       isNull(userHistories.deletedAt),
     ];
-
-    if (params.cursor) {
-      const cursorMs = Number.parseInt(params.cursor, 10);
-      if (Number.isFinite(cursorMs) && cursorMs > 0) {
-        conditions.push(lt(userHistories.updatedAt, new Date(cursorMs)));
-      }
-    }
 
     if (params.query) {
       const pattern = `%${params.query.toLowerCase()}%`;
@@ -124,32 +124,82 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
         sql`lower(${translationCatalog.rawLyrics}) like ${pattern}`,
       );
       if (searchCond) {
-        conditions.push(searchCond);
+        baseConditions.push(searchCond);
       }
     }
 
-    const rows = await this.db
-      .select({
-        id: userHistories.id,
-        translationId: userHistories.translationId,
-        customTitle: userHistories.customTitle,
-        customArtist: userHistories.customArtist,
-        customReleaseYear: userHistories.customReleaseYear,
-        detectedTitle: translationCatalog.detectedTitle,
-        detectedArtist: translationCatalog.detectedArtist,
-        detectedReleaseYear: translationCatalog.detectedReleaseYear,
-        detectionConfidence: translationCatalog.detectionConfidence,
-        songMeaningJson: translationCatalog.songMeaningJson,
-        translatedLinesJson: translationCatalog.translatedLinesJson,
-        createdAt: userHistories.createdAt,
-        updatedAt: userHistories.updatedAt,
-      })
-      .from(userHistories)
-      .innerJoin(translationCatalog, eq(userHistories.translationId, translationCatalog.id))
-      .where(and(...conditions))
-      .orderBy(desc(userHistories.updatedAt))
-      .limit(params.limit + 1);
+    let offset = 0;
+    const pageConditions = [...baseConditions];
+    if (params.cursor) {
+      if (params.cursor.startsWith("offset:")) {
+        const parsedOffset = Number.parseInt(params.cursor.slice("offset:".length), 10);
+        if (Number.isFinite(parsedOffset) && parsedOffset > 0) {
+          offset = parsedOffset;
+        }
+      } else if (sortBy === "recent") {
+        // Legacy timestamp cursor compatibility
+        const cursorMs = Number.parseInt(params.cursor, 10);
+        if (Number.isFinite(cursorMs) && cursorMs > 0) {
+          pageConditions.push(lt(userHistories.updatedAt, new Date(cursorMs)));
+        }
+      }
+    }
 
+    const effectiveArtistExpr = sql`lower(trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist})))`;
+    const effectiveTitleExpr = sql`lower(trim(coalesce(${userHistories.customTitle}, ${translationCatalog.detectedTitle})))`;
+    const effectiveYearExpr = sql`coalesce(${userHistories.customReleaseYear}, ${translationCatalog.detectedReleaseYear})`;
+    const unknownArtistRankExpr = sql`case when trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist})) = '' or lower(trim(coalesce(${userHistories.customArtist}, ${translationCatalog.detectedArtist}))) = ${UNKNOWN_ARTIST.toLowerCase()} then 1 else 0 end`;
+
+    const orderClauses =
+      sortBy === "artist_asc"
+        ? [
+            asc(unknownArtistRankExpr),
+            asc(effectiveArtistExpr),
+            asc(effectiveTitleExpr),
+            desc(userHistories.updatedAt),
+          ]
+        : sortBy === "title_asc"
+          ? [asc(effectiveTitleExpr), asc(effectiveArtistExpr), desc(userHistories.updatedAt)]
+          : sortBy === "year_desc"
+            ? [
+                sql`case when ${effectiveYearExpr} is null then 1 else 0 end asc`,
+                desc(effectiveYearExpr),
+                asc(effectiveTitleExpr),
+                desc(userHistories.updatedAt),
+              ]
+            : [desc(userHistories.updatedAt), desc(userHistories.id)];
+
+    const [countRows, rows] = await Promise.all([
+      this.db
+        .select({ count: sql<number>`count(*)` })
+        .from(userHistories)
+        .innerJoin(translationCatalog, eq(userHistories.translationId, translationCatalog.id))
+        .where(and(...baseConditions)),
+      this.db
+        .select({
+          id: userHistories.id,
+          translationId: userHistories.translationId,
+          customTitle: userHistories.customTitle,
+          customArtist: userHistories.customArtist,
+          customReleaseYear: userHistories.customReleaseYear,
+          detectedTitle: translationCatalog.detectedTitle,
+          detectedArtist: translationCatalog.detectedArtist,
+          detectedReleaseYear: translationCatalog.detectedReleaseYear,
+          detectionConfidence: translationCatalog.detectionConfidence,
+          songMeaningJson: translationCatalog.songMeaningJson,
+          translatedLinesJson: translationCatalog.translatedLinesJson,
+          createdAt: userHistories.createdAt,
+          updatedAt: userHistories.updatedAt,
+        })
+        .from(userHistories)
+        .innerJoin(translationCatalog, eq(userHistories.translationId, translationCatalog.id))
+        .where(and(...pageConditions))
+        .orderBy(...orderClauses)
+        .limit(params.limit + 1)
+        .offset(offset),
+    ]);
+
+    const totalCount = Number(countRows[0]?.count ?? 0);
     const hasMore = rows.length > params.limit;
     const sliced = hasMore ? rows.slice(0, params.limit) : rows;
 
@@ -178,10 +228,9 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
       };
     });
 
-    const lastItem = sliced[sliced.length - 1];
-    const nextCursor = hasMore && lastItem ? String(lastItem.updatedAt.getTime()) : null;
+    const nextCursor = hasMore ? `offset:${offset + sliced.length}` : null;
 
-    return { items, nextCursor };
+    return { items, nextCursor, totalCount };
   }
 
   public async findByIdForUser(

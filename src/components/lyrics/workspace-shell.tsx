@@ -18,6 +18,13 @@ import type {
   HistorySummaryDto,
 } from "@/src/infrastructure/http/problem-details";
 import { ApiClientError, apiClient } from "@/src/lib/api-client";
+import {
+  parseHistoryPageSize,
+  parseHistorySort,
+  type HistoryPageSize,
+  type HistorySortOption,
+  type HistoryViewMode,
+} from "@/src/domain/services/history-organizer.service";
 import { useMeetingStore } from "@/src/store/meeting.store";
 import { useReaderStore } from "@/src/store/reader.store";
 
@@ -31,14 +38,18 @@ interface WorkspaceShellProps {
   };
   readonly initialHistory: readonly HistorySummaryDto[];
   readonly initialNextCursor: string | null;
+  readonly initialHistoryTotalCount: number;
   readonly initialMeetings: readonly MeetingSessionSummaryDto[];
   readonly initialMeetingsNextCursor: string | null;
 }
+
+const HISTORY_PREFS_STORAGE_KEY = "voicesense-history-prefs";
 
 export function WorkspaceShell({
   user,
   initialHistory,
   initialNextCursor,
+  initialHistoryTotalCount,
   initialMeetings,
   initialMeetingsNextCursor,
 }: WorkspaceShellProps) {
@@ -54,8 +65,12 @@ export function WorkspaceShell({
     mode,
     historyItems,
     nextCursor,
+    totalCount: historyTotalCount,
     activeTranslation,
     searchQuery,
+    historySort,
+    historyViewMode,
+    historyPageSize,
     isTranslating,
     isLoadingHistory,
     isLoadingDetail,
@@ -70,6 +85,9 @@ export function WorkspaceShell({
     removeHistoryItem,
     setMode,
     setSearchQuery,
+    setHistorySort,
+    setHistoryViewMode,
+    setHistoryPageSize,
     setTranslating,
     setLoadingHistory,
     setLoadingDetail,
@@ -99,35 +117,30 @@ export function WorkspaceShell({
     setListError: setMeetingListError,
   } = useMeetingStore();
 
-  useEffect(() => {
-    if (!hydratedRef.current) {
-      hydratedRef.current = true;
-      setInitialHistory([...initialHistory], initialNextCursor);
-      setInitialSessions([...initialMeetings], initialMeetingsNextCursor);
-    }
-  }, [
-    initialHistory,
-    initialMeetings,
-    initialMeetingsNextCursor,
-    initialNextCursor,
-    setInitialHistory,
-    setInitialSessions,
-  ]);
-
   const fetchLyricsHistory = useCallback(
-    async (query: string, cursor?: string) => {
+    async (
+      query: string,
+      options?: {
+        readonly cursor?: string;
+        readonly sort?: HistorySortOption;
+        readonly limit?: HistoryPageSize;
+      },
+    ) => {
       setLoadingHistory(true);
       setHistoryError(null);
+      const effectiveSort = options?.sort ?? useReaderStore.getState().historySort;
+      const effectiveLimit = options?.limit ?? useReaderStore.getState().historyPageSize;
       try {
         const page = await apiClient.listHistory({
           query: query.trim() || undefined,
-          cursor,
-          limit: 20,
+          cursor: options?.cursor,
+          sort: effectiveSort,
+          limit: effectiveLimit,
         });
-        if (cursor) {
-          appendHistoryList(page.items, page.nextCursor);
+        if (options?.cursor) {
+          appendHistoryList(page.items, page.nextCursor, page.totalCount);
         } else {
-          setHistoryList(page.items, page.nextCursor);
+          setHistoryList(page.items, page.nextCursor, page.totalCount);
         }
       } catch (error) {
         if (error instanceof ApiClientError && error.status === 401) {
@@ -143,6 +156,86 @@ export function WorkspaceShell({
     },
     [appendHistoryList, router, setHistoryError, setHistoryList, setLoadingHistory],
   );
+
+  useEffect(() => {
+    if (!hydratedRef.current) {
+      hydratedRef.current = true;
+      setInitialHistory([...initialHistory], initialNextCursor, initialHistoryTotalCount);
+      setInitialSessions([...initialMeetings], initialMeetingsNextCursor);
+
+      try {
+        const rawPrefs = localStorage.getItem(HISTORY_PREFS_STORAGE_KEY);
+        if (rawPrefs) {
+          const parsed = JSON.parse(rawPrefs) as {
+            sort?: string;
+            viewMode?: string;
+            pageSize?: number;
+          };
+          const savedSort = parseHistorySort(parsed.sort);
+          const savedView: HistoryViewMode = parsed.viewMode === "list" ? "list" : "grouped";
+          const savedLimit = parseHistoryPageSize(parsed.pageSize);
+          setHistorySort(savedSort);
+          setHistoryViewMode(savedView);
+          setHistoryPageSize(savedLimit);
+
+          if (savedSort !== "recent" || savedLimit !== 20) {
+            void fetchLyricsHistory("", { sort: savedSort, limit: savedLimit });
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+  }, [
+    fetchLyricsHistory,
+    initialHistory,
+    initialHistoryTotalCount,
+    initialMeetings,
+    initialMeetingsNextCursor,
+    initialNextCursor,
+    setHistoryPageSize,
+    setHistorySort,
+    setHistoryViewMode,
+    setInitialHistory,
+    setInitialSessions,
+  ]);
+
+  function persistHistoryPrefs(next: {
+    sort?: HistorySortOption;
+    viewMode?: HistoryViewMode;
+    pageSize?: HistoryPageSize;
+  }) {
+    try {
+      const state = useReaderStore.getState();
+      localStorage.setItem(
+        HISTORY_PREFS_STORAGE_KEY,
+        JSON.stringify({
+          sort: next.sort ?? state.historySort,
+          viewMode: next.viewMode ?? state.historyViewMode,
+          pageSize: next.pageSize ?? state.historyPageSize,
+        }),
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  function handleHistorySortChange(nextSort: HistorySortOption) {
+    setHistorySort(nextSort);
+    persistHistoryPrefs({ sort: nextSort });
+    void fetchLyricsHistory(searchQuery, { sort: nextSort, limit: historyPageSize });
+  }
+
+  function handleHistoryViewModeChange(nextView: HistoryViewMode) {
+    setHistoryViewMode(nextView);
+    persistHistoryPrefs({ viewMode: nextView });
+  }
+
+  function handleHistoryPageSizeChange(nextSize: HistoryPageSize) {
+    setHistoryPageSize(nextSize);
+    persistHistoryPrefs({ pageSize: nextSize });
+    void fetchLyricsHistory(searchQuery, { sort: historySort, limit: nextSize });
+  }
 
   const fetchMeetingSessions = useCallback(
     async (query: string, cursor?: string) => {
@@ -454,13 +547,20 @@ export function WorkspaceShell({
             <>
               <HistorySidebar
                 items={historyItems}
+                totalCount={historyTotalCount}
                 activeId={mode === "read" ? (activeTranslation?.id ?? null) : null}
                 searchQuery={searchQuery}
+                sortBy={historySort}
+                viewMode={historyViewMode}
+                pageSize={historyPageSize}
                 isLoading={isLoadingHistory}
                 errorMessage={historyError}
                 hasMore={Boolean(nextCursor)}
                 mobileOpen={mobileHistoryOpen}
                 onSearchChange={handleLyricsSearchChange}
+                onSortChange={handleHistorySortChange}
+                onViewModeChange={handleHistoryViewModeChange}
+                onPageSizeChange={handleHistoryPageSizeChange}
                 onSelectItem={(id) => void handleSelectHistory(id)}
                 onCreateNew={() => {
                   setActiveTranslation(null);
@@ -468,10 +568,19 @@ export function WorkspaceShell({
                 }}
                 onLoadMore={() => {
                   if (nextCursor) {
-                    void fetchLyricsHistory(searchQuery, nextCursor);
+                    void fetchLyricsHistory(searchQuery, {
+                      cursor: nextCursor,
+                      sort: historySort,
+                      limit: historyPageSize,
+                    });
                   }
                 }}
-                onRetryLoad={() => void fetchLyricsHistory(searchQuery)}
+                onRetryLoad={() =>
+                  void fetchLyricsHistory(searchQuery, {
+                    sort: historySort,
+                    limit: historyPageSize,
+                  })
+                }
                 onCloseMobile={() => setMobileHistoryOpen(false)}
               />
 

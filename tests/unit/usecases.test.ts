@@ -120,7 +120,7 @@ function createInMemoryRepos() {
       return toDetail(input.id);
     },
     async listByUser(): Promise<HistoryListPage> {
-      return { items: [], nextCursor: null };
+      return { items: [], nextCursor: null, totalCount: 0 };
     },
     async findByIdForUser(historyId, userId) {
       const h = histories.get(historyId);

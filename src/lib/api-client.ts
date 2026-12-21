@@ -4,6 +4,7 @@ import type {
   MeetingSourceLang,
   MeetingTargetLang,
 } from "@/src/domain/entities/meeting";
+import type { HistorySortOption } from "@/src/domain/services/history-organizer.service";
 import type {
   MeetingSegmentDto,
   MeetingSessionDetailDto,
@@ -105,11 +106,13 @@ export const apiClient = {
     query?: string;
     cursor?: string;
     limit?: number;
-  }): Promise<{ items: HistorySummaryDto[]; nextCursor: string | null }> {
+    sort?: HistorySortOption;
+  }): Promise<{ items: HistorySummaryDto[]; nextCursor: string | null; totalCount: number }> {
     const search = new URLSearchParams();
     if (params?.query) search.set("q", params.query);
     if (params?.cursor) search.set("cursor", params.cursor);
     if (params?.limit) search.set("limit", String(params.limit));
+    if (params?.sort) search.set("sort", params.sort);
 
     const qs = search.toString();
     const response = await fetch(`/api/v1/translations${qs ? `?${qs}` : ""}`, {
@@ -124,6 +127,7 @@ export const apiClient = {
     return (await response.json()) as {
       items: HistorySummaryDto[];
       nextCursor: string | null;
+      totalCount: number;
     };
   },
 
