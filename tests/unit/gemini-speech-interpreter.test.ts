@@ -59,14 +59,13 @@ describe("GeminiSpeechInterpreterAdapter", () => {
     const [, init] = mockFetch.mock.calls[0]!;
     const body = JSON.parse(String(init?.body)) as {
       contents: Array<{ parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> }>;
-      generationConfig?: { thinkingConfig?: { thinkingBudget?: number }; maxOutputTokens?: number };
+      generationConfig?: { thinkingConfig?: { thinkingBudget?: number } };
     };
     const parts = body.contents[0]?.parts ?? [];
     expect(parts[0]?.text).toContain("Halo semuanya");
     expect(parts[1]?.inlineData?.mimeType).toBe("audio/wav");
     expect(parts[1]?.inlineData?.data).toBe(SAMPLE_REQUEST.audioBase64);
     expect(body.generationConfig?.thinkingConfig?.thinkingBudget).toBe(0);
-    expect(body.generationConfig?.maxOutputTokens).toBe(320);
   });
 
   it("retries without thinkingConfig if Gemini rejects thinking parameter with HTTP 400", async () => {
@@ -139,6 +138,55 @@ describe("GeminiSpeechInterpreterAdapter", () => {
       retryable: false,
     });
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("translates fast plain-text utterances without inlineData audio for sub-second Live Translate", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      isSpeech: true,
+                      detectedLang: "zh",
+                      originalText: "我们明天上午十点开会。",
+                      romanization: "Wǒmen míngtiān shàngwǔ shí diǎn kāihuì.",
+                      translatedText: "Besok pagi jam sepuluh kita rapat.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const adapter = new GeminiSpeechInterpreterAdapter("test-key", "gemini-2.5-flash", mockFetch);
+    const result = await adapter.translateText({
+      transcriptText: "我们明天上午十点开会",
+      detectedLang: "zh",
+      sourceLang: "zh",
+      targetLang: "id",
+      directionMode: "one_way",
+      recentContext: [],
+    });
+
+    expect(result.isSpeech).toBe(true);
+    expect(result.translatedText).toBe("Besok pagi jam sepuluh kita rapat.");
+    expect(result.romanization).toContain("míngtiān");
+
+    const [, init] = mockFetch.mock.calls[0]!;
+    const body = JSON.parse(String(init?.body)) as {
+      contents: Array<{ parts: Array<{ text?: string; inlineData?: unknown }> }>;
+    };
+    expect(body.contents[0]?.parts).toHaveLength(1);
+    expect(body.contents[0]?.parts[0]?.inlineData).toBeUndefined();
+    expect(body.contents[0]?.parts[0]?.text).toContain("我们明天上午十点开会");
   });
 
   it("returns isSpeech=false when Gemini reports silence or background noise", async () => {

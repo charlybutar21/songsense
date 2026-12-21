@@ -9,15 +9,21 @@ import {
   toProblemResponse,
 } from "@/src/infrastructure/http/problem-details";
 
-const interpretSegmentBodySchema = z.object({
-  audioBase64: z.string({ error: "Data audio wajib dikirim." }).min(32),
-  mimeType: z.string().default("audio/wav"),
-  audioSource: z.enum(["mic", "tab", "mixed"]).optional().default("mic"),
-  durationMs: z.number().min(0).max(60_000).optional().default(0),
-  sourceLang: z.enum(["zh", "id", "en"]).optional(),
-  targetLang: z.enum(["zh", "id", "en"]).optional(),
-  directionMode: z.enum(["one_way", "two_way"]).optional(),
-});
+const interpretSegmentBodySchema = z
+  .object({
+    audioBase64: z.string().min(32).optional(),
+    mimeType: z.string().optional().default("audio/wav"),
+    transcriptText: z.string().trim().min(1).max(2_000).optional(),
+    detectedLang: z.string().max(16).optional(),
+    audioSource: z.enum(["mic", "tab", "mixed"]).optional().default("mic"),
+    durationMs: z.number().min(0).max(60_000).optional().default(0),
+    sourceLang: z.enum(["zh", "id", "en"]).optional(),
+    targetLang: z.enum(["zh", "id", "en"]).optional(),
+    directionMode: z.enum(["one_way", "two_way"]).optional(),
+  })
+  .refine((data) => Boolean(data.audioBase64 || data.transcriptText), {
+    message: "Data audio atau teks ucapan wajib dikirim.",
+  });
 
 interface RouteContext {
   readonly params: Promise<{ readonly id: string }>;
@@ -46,6 +52,8 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
       sessionId: id,
       audioBase64: parsed.audioBase64,
       mimeType: parsed.mimeType,
+      transcriptText: parsed.transcriptText,
+      detectedLang: parsed.detectedLang,
       audioSource: parsed.audioSource,
       durationMs: parsed.durationMs,
       sourceLang: parsed.sourceLang,
@@ -54,10 +62,11 @@ export async function POST(request: Request, context: RouteContext): Promise<Res
       idempotencyKey,
     });
 
-    logStructured("info", "Live audio segment interpreted", {
+    logStructured("info", "Live translate segment processed", {
       correlationId,
       userId: user.id,
       sessionId: id,
+      mode: parsed.transcriptText ? "text" : "audio",
       skipped: result.skipped,
       audioSource: parsed.audioSource,
       audioDurationMs: Math.round(parsed.durationMs),

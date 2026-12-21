@@ -297,8 +297,10 @@ export const apiClient = {
   async interpretMeetingAudio(
     sessionId: string,
     input: {
-      audioBase64: string;
-      mimeType: string;
+      audioBase64?: string;
+      mimeType?: string;
+      transcriptText?: string;
+      detectedLang?: string;
       audioSource: MeetingAudioSource;
       durationMs: number;
       sourceLang?: MeetingSourceLang;
@@ -316,8 +318,10 @@ export const apiClient = {
         "Idempotency-Key": key,
       },
       body: JSON.stringify({
-        audioBase64: input.audioBase64,
-        mimeType: input.mimeType,
+        ...(input.audioBase64 ? { audioBase64: input.audioBase64 } : {}),
+        ...(input.mimeType ? { mimeType: input.mimeType } : {}),
+        ...(input.transcriptText ? { transcriptText: input.transcriptText } : {}),
+        ...(input.detectedLang ? { detectedLang: input.detectedLang } : {}),
         audioSource: input.audioSource,
         durationMs: input.durationMs,
         sourceLang: input.sourceLang,

@@ -10,6 +10,7 @@ interface TranscriptFeedProps {
   readonly showPinyin: boolean;
   readonly pendingCount: number;
   readonly isListening: boolean;
+  readonly interimText?: string;
 }
 
 function formatTime(iso: string): string {
@@ -51,18 +52,19 @@ export function TranscriptFeed({
   showPinyin,
   pendingCount,
   isListening,
+  interimText = "",
 }: TranscriptFeedProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef(0);
 
   useEffect(() => {
-    const total = segments.length + (pendingCount > 0 ? 1 : 0);
+    const total = segments.length + (pendingCount > 0 ? 1 : 0) + (interimText ? 1 : 0);
     if (total > prevCountRef.current) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
     prevCountRef.current = total;
-  }, [segments.length, pendingCount]);
+  }, [segments.length, pendingCount, interimText]);
 
   async function handleCopySegment(segment: MeetingSegmentDto) {
     const lines = [
@@ -80,7 +82,7 @@ export function TranscriptFeed({
     }
   }
 
-  if (segments.length === 0 && pendingCount === 0) {
+  if (segments.length === 0 && pendingCount === 0 && !interimText) {
     return (
       <div className="editorial-sheet flex flex-col items-center justify-center px-6 py-14 text-center">
         <p className="font-editorial text-xl font-normal tracking-[-0.02em] text-[var(--ink)]">
@@ -162,6 +164,20 @@ export function TranscriptFeed({
           </article>
         );
       })}
+
+      {interimText ? (
+        <div
+          aria-live="polite"
+          className="editorial-sheet border-[var(--accent)]/40 bg-[var(--accent-soft)] px-5 py-4 sm:px-6"
+        >
+          <p className="font-mono-meta text-[0.66rem] tracking-[0.05em] text-[var(--accent)] uppercase">
+            Mendengarkan langsung...
+          </p>
+          <p className="font-editorial mt-1.5 text-base leading-relaxed text-[var(--ink)]">
+            {interimText}
+          </p>
+        </div>
+      ) : null}
 
       {pendingCount > 0 ? (
         <div

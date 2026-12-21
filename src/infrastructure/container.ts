@@ -42,8 +42,8 @@ import type { AppRuntimeEnv } from "@/src/infrastructure/runtime-env";
 
 const DEFAULT_PRIMARY_MODEL = "gemini-flash-latest";
 const DEFAULT_FALLBACK_MODEL = "gemini-flash-lite-latest";
-const DEFAULT_SPEECH_PRIMARY_MODEL = "gemini-2.5-flash-lite";
-const DEFAULT_SPEECH_FALLBACK_MODEL = "gemini-2.5-flash";
+const DEFAULT_SPEECH_PRIMARY_MODEL = "gemini-2.5-flash";
+const DEFAULT_SPEECH_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 
 export interface AppContainer {
   readonly auth: AppAuth;

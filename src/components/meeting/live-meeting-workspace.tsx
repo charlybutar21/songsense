@@ -31,6 +31,11 @@ import {
   LiveAudioController,
   type CapturedUtterancePayload,
 } from "@/src/lib/audio/live-audio-controller";
+import {
+  isWebSpeechSupported,
+  LiveSpeechRecognitionController,
+  type CapturedTranscriptPayload,
+} from "@/src/lib/audio/live-speech-recognition";
 import { useMeetingStore } from "@/src/store/meeting.store";
 
 interface LiveMeetingWorkspaceProps {
@@ -50,6 +55,9 @@ const SOURCE_OPTIONS: readonly {
 export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspaceProps) {
   const router = useRouter();
   const [tabSupported, setTabSupported] = useState(true);
+  const [webSpeechSupported, setWebSpeechSupported] = useState(false);
+  const [activeEngine, setActiveEngine] = useState<"fast_text" | "audio_ai" | null>(null);
+  const [interimText, setInterimText] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
@@ -89,14 +97,19 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
   } = useMeetingStore();
 
   const controllerRef = useRef<LiveAudioController | null>(null);
+  const speechControllerRef = useRef<LiveSpeechRecognitionController | null>(null);
   const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const queueGenRef = useRef(0);
+  const queuedPendingRef = useRef(0);
   const activeSessionIdRef = useRef<string | null>(activeSession?.id ?? null);
   const sourceLangRef = useRef<MeetingSourceLang>(sourceLang);
   const targetLangRef = useRef<MeetingTargetLang>(targetLang);
   const directionModeRef = useRef<MeetingDirectionMode>(directionMode);
+  const audioSourceRef = useRef<MeetingAudioSource>(audioSource);
 
   useEffect(() => {
     setTabSupported(isTabAudioSupported());
+    setWebSpeechSupported(isWebSpeechSupported());
   }, []);
 
   useEffect(() => {
@@ -109,7 +122,11 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
     sourceLangRef.current = sourceLang;
     targetLangRef.current = targetLang;
     directionModeRef.current = directionMode;
-  }, [sourceLang, targetLang, directionMode]);
+    audioSourceRef.current = audioSource;
+    if (speechControllerRef.current?.isRunning()) {
+      speechControllerRef.current.updateLanguage(sourceLang);
+    }
+  }, [sourceLang, targetLang, directionMode, audioSource]);
 
   useEffect(() => {
     controllerRef.current?.updateVadConfig({
@@ -120,18 +137,42 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
 
   useEffect(() => {
     return () => {
+      queueGenRef.current += 1;
+      speechControllerRef.current?.stop(false);
       void controllerRef.current?.stop(false);
     };
   }, []);
 
-  const enqueueUtterance = useCallback(
+  const stopAllCapture = useCallback(async (flushPending: boolean) => {
+    if (!flushPending) {
+      queueGenRef.current += 1;
+    }
+    speechControllerRef.current?.stop(flushPending);
+    await controllerRef.current?.stop(flushPending);
+    setInterimText("");
+    setActiveEngine(null);
+    setCaptureStatus("idle");
+    setAudioLevel(0);
+  }, [setAudioLevel, setCaptureStatus]);
+
+  const enqueueAudioUtterance = useCallback(
     (payload: CapturedUtterancePayload) => {
       const sessionId = activeSessionIdRef.current;
       if (!sessionId) return;
 
+      // Prevent unbounded backlog if upstream AI is temporarily slow.
+      if (queuedPendingRef.current >= 3) {
+        return;
+      }
+
+      const gen = queueGenRef.current;
+      queuedPendingRef.current += 1;
       incrementPending();
       uploadQueueRef.current = uploadQueueRef.current
         .then(async () => {
+          if (gen !== queueGenRef.current) {
+            return;
+          }
           try {
             const response = await apiClient.interpretMeetingAudio(sessionId, {
               audioBase64: payload.audioBase64,
@@ -143,30 +184,133 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
               directionMode: directionModeRef.current,
             });
 
-            if (!response.skipped && response.data) {
+            if (gen === queueGenRef.current && !response.skipped && response.data) {
               appendSegmentToActive(response.data);
               setErrorMessage(null);
             }
           } catch (error) {
             if (error instanceof ApiClientError && error.status === 401) {
-              await controllerRef.current?.stop(false);
+              await stopAllCapture(false);
               router.push("/login");
               return;
             }
-            setErrorMessage(
-              error instanceof Error
-                ? error.message
-                : "Gagal menerjemahkan segmen suara. Sistem tetap mendengarkan.",
-            );
+            if (gen === queueGenRef.current) {
+              setErrorMessage(
+                error instanceof Error
+                  ? error.message
+                  : "Gagal menerjemahkan segmen suara. Sistem tetap mendengarkan.",
+              );
+            }
           } finally {
+            queuedPendingRef.current = Math.max(0, queuedPendingRef.current - 1);
             decrementPending();
           }
         })
         .catch(() => {
+          queuedPendingRef.current = Math.max(0, queuedPendingRef.current - 1);
           decrementPending();
         });
     },
-    [appendSegmentToActive, decrementPending, incrementPending, router, setErrorMessage],
+    [
+      appendSegmentToActive,
+      decrementPending,
+      incrementPending,
+      router,
+      setErrorMessage,
+      stopAllCapture,
+    ],
+  );
+
+  const enqueueTranscriptUtterance = useCallback(
+    (payload: CapturedTranscriptPayload) => {
+      const sessionId = activeSessionIdRef.current;
+      if (!sessionId || !payload.transcriptText.trim()) return;
+
+      const gen = queueGenRef.current;
+      queuedPendingRef.current += 1;
+      incrementPending();
+      uploadQueueRef.current = uploadQueueRef.current
+        .then(async () => {
+          if (gen !== queueGenRef.current) {
+            return;
+          }
+          try {
+            const response = await apiClient.interpretMeetingAudio(sessionId, {
+              transcriptText: payload.transcriptText,
+              detectedLang: payload.detectedLang,
+              audioSource: "mic",
+              durationMs: payload.durationMs,
+              sourceLang: sourceLangRef.current,
+              targetLang: targetLangRef.current,
+              directionMode: directionModeRef.current,
+            });
+
+            if (gen === queueGenRef.current && !response.skipped && response.data) {
+              appendSegmentToActive(response.data);
+              setErrorMessage(null);
+            }
+          } catch (error) {
+            if (error instanceof ApiClientError && error.status === 401) {
+              await stopAllCapture(false);
+              router.push("/login");
+              return;
+            }
+            if (gen === queueGenRef.current) {
+              setErrorMessage(
+                error instanceof Error
+                  ? error.message
+                  : "Gagal menerjemahkan ucapan. Sistem tetap mendengarkan.",
+              );
+            }
+          } finally {
+            queuedPendingRef.current = Math.max(0, queuedPendingRef.current - 1);
+            decrementPending();
+          }
+        })
+        .catch(() => {
+          queuedPendingRef.current = Math.max(0, queuedPendingRef.current - 1);
+          decrementPending();
+        });
+    },
+    [
+      appendSegmentToActive,
+      decrementPending,
+      incrementPending,
+      router,
+      setErrorMessage,
+      stopAllCapture,
+    ],
+  );
+
+  const startAudioAiEngine = useCallback(
+    async (source: MeetingAudioSource) => {
+      if (!controllerRef.current) {
+        controllerRef.current = new LiveAudioController(
+          {
+            onPhaseChange: (phase) => setCaptureStatus(phase),
+            onLevelChange: (level) => setAudioLevel(level),
+            onUtteranceReady: (payload) => enqueueAudioUtterance(payload),
+            onStreamEnded: (reason) => {
+              setActiveEngine(null);
+              if (reason) setStatusNotice(reason);
+            },
+          },
+          {
+            speechThreshold,
+            silenceHangoverMs,
+          },
+        );
+      }
+      setActiveEngine("audio_ai");
+      await controllerRef.current.start(source);
+    },
+    [
+      enqueueAudioUtterance,
+      setAudioLevel,
+      setCaptureStatus,
+      silenceHangoverMs,
+      speechThreshold,
+    ],
   );
 
   async function ensureActiveSession(): Promise<string> {
@@ -189,31 +333,44 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
     setStatusNotice(null);
 
     if (captureStatus !== "idle") {
-      await controllerRef.current?.stop(true);
+      await stopAllCapture(true);
       return;
     }
 
     try {
       await ensureActiveSession();
+      const useFastSpeech =
+        audioSourceRef.current === "mic" &&
+        directionModeRef.current === "one_way" &&
+        webSpeechSupported;
 
-      if (!controllerRef.current) {
-        controllerRef.current = new LiveAudioController(
-          {
+      if (useFastSpeech) {
+        if (!speechControllerRef.current) {
+          speechControllerRef.current = new LiveSpeechRecognitionController({
             onPhaseChange: (phase) => setCaptureStatus(phase),
-            onLevelChange: (level) => setAudioLevel(level),
-            onUtteranceReady: (payload) => enqueueUtterance(payload),
-            onStreamEnded: (reason) => {
-              if (reason) setStatusNotice(reason);
+            onInterimText: (text) => setInterimText(text),
+            onFinalUtterance: (payload) => enqueueTranscriptUtterance(payload),
+            onError: (msg) => {
+              setActiveEngine(null);
+              setErrorMessage(msg);
             },
-          },
-          {
-            speechThreshold,
-            silenceHangoverMs,
-          },
-        );
+            onFallbackToAudio: (reason) => {
+              setStatusNotice(reason);
+              void startAudioAiEngine("mic").catch((err) => {
+                setErrorMessage(
+                  err instanceof Error ? err.message : "Tidak dapat memulai penangkapan audio.",
+                );
+                setActiveEngine(null);
+                setCaptureStatus("idle");
+              });
+            },
+          });
+        }
+        setActiveEngine("fast_text");
+        speechControllerRef.current.start(sourceLangRef.current);
+      } else {
+        await startAudioAiEngine(audioSourceRef.current);
       }
-
-      await controllerRef.current.start(audioSource);
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 401) {
         router.push("/login");
@@ -222,6 +379,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
       setErrorMessage(
         error instanceof Error ? error.message : "Tidak dapat memulai penangkapan audio.",
       );
+      setActiveEngine(null);
       setCaptureStatus("idle");
       setAudioLevel(0);
     }
@@ -235,6 +393,38 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
     if (next.sourceLang) setSourceLang(next.sourceLang);
     if (next.targetLang) setTargetLang(next.targetLang);
     if (next.directionMode) setDirectionMode(next.directionMode);
+
+    // If user switches between Satu Arah and Dua Arah while listening on Mic, switch engines smoothly.
+    if (
+      next.directionMode &&
+      captureStatus !== "idle" &&
+      audioSourceRef.current === "mic" &&
+      webSpeechSupported
+    ) {
+      if (next.directionMode === "two_way" && activeEngine === "fast_text") {
+        speechControllerRef.current?.stop(true);
+        void startAudioAiEngine("mic");
+      } else if (next.directionMode === "one_way" && activeEngine === "audio_ai") {
+        await controllerRef.current?.stop(true);
+        if (!speechControllerRef.current) {
+          speechControllerRef.current = new LiveSpeechRecognitionController({
+            onPhaseChange: (phase) => setCaptureStatus(phase),
+            onInterimText: (text) => setInterimText(text),
+            onFinalUtterance: (payload) => enqueueTranscriptUtterance(payload),
+            onError: (msg) => {
+              setActiveEngine(null);
+              setErrorMessage(msg);
+            },
+            onFallbackToAudio: (reason) => {
+              setStatusNotice(reason);
+              void startAudioAiEngine("mic");
+            },
+          });
+        }
+        setActiveEngine("fast_text");
+        speechControllerRef.current.start(next.sourceLang ?? sourceLangRef.current);
+      }
+    }
 
     if (!activeSession) return;
     try {
@@ -408,7 +598,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 <button
                   type="button"
                   onClick={async () => {
-                    await controllerRef.current?.stop(false);
+                    await stopAllCapture(false);
                     await onDeleteActive(activeSession.id);
                     setConfirmDelete(false);
                   }}
@@ -485,18 +675,24 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
                 </span>
               </div>
 
-              <div className="mt-2 flex items-center gap-3">
-                <div
-                  aria-label="Level sinyal audio"
-                  className="h-1.5 w-36 overflow-hidden rounded-full bg-[var(--paper-elevated)] sm:w-44"
-                >
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {activeEngine === "fast_text" ? (
+                  <span className="font-mono-meta rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[0.65rem] font-medium text-[var(--accent)]">
+                    Mode Cepat · Teks Live
+                  </span>
+                ) : (
                   <div
-                    className={`h-full rounded-full transition-[width] duration-75 ${
-                      isRecordingSpeech ? "bg-[var(--accent)]" : "bg-[var(--success)]"
-                    }`}
-                    style={{ width: `${Math.round(audioLevel * 100)}%` }}
-                  />
-                </div>
+                    aria-label="Level sinyal audio"
+                    className="h-1.5 w-36 overflow-hidden rounded-full bg-[var(--paper-elevated)] sm:w-44"
+                  >
+                    <div
+                      className={`h-full rounded-full transition-[width] duration-75 ${
+                        isRecordingSpeech ? "bg-[var(--accent)]" : "bg-[var(--success)]"
+                      }`}
+                      style={{ width: `${Math.round(audioLevel * 100)}%` }}
+                    />
+                  </div>
+                )}
                 {pendingCount > 0 ? (
                   <span className="font-mono-meta text-[0.68rem] text-[var(--accent)]">
                     Menerjemahkan ({pendingCount})
@@ -729,6 +925,7 @@ export function LiveMeetingWorkspace({ onDeleteActive }: LiveMeetingWorkspacePro
         showPinyin={showPinyin}
         pendingCount={pendingCount}
         isListening={isListening}
+        interimText={interimText}
       />
     </div>
   );

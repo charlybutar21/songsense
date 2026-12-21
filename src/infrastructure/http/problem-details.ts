@@ -32,7 +32,7 @@ export function toProblemResponse(
 
   if (error instanceof DomainError) {
     const body: ProblemDetailsBody = {
-      type: `https://songsense.charlymicolas21.workers.dev/problems/${error.code.toLowerCase()}`,
+      type: `https://voicesense.charlymicolas21.workers.dev/problems/${error.code.toLowerCase()}`,
       title: error.title,
       status: error.status,
       detail: error.detail,
@@ -73,7 +73,7 @@ export function toProblemResponse(
     }
 
     const body: ProblemDetailsBody = {
-      type: "https://songsense.charlymicolas21.workers.dev/problems/validation_error",
+      type: "https://voicesense.charlymicolas21.workers.dev/problems/validation_error",
       title: "Input tidak valid",
       status: 400,
       detail: "Beberapa data permintaan tidak memenuhi format yang diharapkan.",
@@ -99,7 +99,7 @@ export function toProblemResponse(
   });
 
   const fallbackBody: ProblemDetailsBody = {
-    type: "https://songsense.charlymicolas21.workers.dev/problems/internal_error",
+    type: "https://voicesense.charlymicolas21.workers.dev/problems/internal_error",
     title: "Terjadi kesalahan internal",
     status: 500,
     detail: "Terjadi kendala saat memproses permintaan. Silakan coba beberapa saat lagi.",

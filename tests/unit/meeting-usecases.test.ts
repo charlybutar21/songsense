@@ -145,6 +145,47 @@ describe("Meeting Use Cases", () => {
     expect(repo.appendSegment).not.toHaveBeenCalled();
   });
 
+  it("uses fast text translation path when transcriptText is provided without audioBase64", async () => {
+    const repo = createMockRepo(SAMPLE_SESSION);
+    const interpreter: SpeechInterpreterPort = {
+      interpret: vi.fn(),
+      translateText: vi.fn().mockResolvedValue({
+        isSpeech: true,
+        detectedLang: "zh",
+        originalText: "没问题",
+        romanization: "Méi wèntí",
+        translatedText: "Tidak masalah",
+        modelUsed: "gemini-2.5-flash",
+      }),
+    };
+    const rateLimiter: RateLimiterPort = { consumeOrThrow: vi.fn() };
+
+    const useCase = new InterpretMeetingAudioUseCase({
+      meetingRepo: repo,
+      interpreter,
+      rateLimiter,
+      idGenerator: { nextId: () => "seg-text-1" },
+      clock: { now: () => new Date("2026-12-21T10:02:00Z") },
+    });
+
+    const out = await useCase.execute({
+      userId: "user-1",
+      sessionId: "sess-1",
+      transcriptText: "没问题",
+      detectedLang: "zh",
+      audioSource: "mic",
+      durationMs: 800,
+      sourceLang: "zh",
+      targetLang: "id",
+      directionMode: "one_way",
+    });
+
+    expect(out.skipped).toBe(false);
+    expect(out.segment?.translatedText).toBe("Tidak masalah");
+    expect(interpreter.translateText).toHaveBeenCalledTimes(1);
+    expect(interpreter.interpret).not.toHaveBeenCalled();
+  });
+
   it("rejects summarizing a meeting session with zero segments", async () => {
     const repo = createMockRepo(SAMPLE_SESSION);
     const summarizer: MeetingSummarizerPort = { summarize: vi.fn() };

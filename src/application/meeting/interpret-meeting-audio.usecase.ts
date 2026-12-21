@@ -21,8 +21,10 @@ import type {
 export interface InterpretMeetingAudioInput {
   readonly userId: string;
   readonly sessionId: string;
-  readonly audioBase64: string;
-  readonly mimeType: string;
+  readonly audioBase64?: string;
+  readonly mimeType?: string;
+  readonly transcriptText?: string;
+  readonly detectedLang?: string;
   readonly audioSource: MeetingAudioSource;
   readonly durationMs: number;
   readonly sourceLang?: MeetingSourceLang;
@@ -51,25 +53,38 @@ export class InterpretMeetingAudioUseCase {
 
   public async execute(input: InterpretMeetingAudioInput): Promise<InterpretMeetingAudioOutput> {
     const cleanedKey = input.idempotencyKey?.trim() || null;
+    const cleanedTranscript = input.transcriptText?.trim() ?? "";
+    const isTextMode = cleanedTranscript.length > 0;
 
-    const normalizedMime = normalizeAudioMimeType(input.mimeType);
-    if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
-      throw new ValidationError("Format audio tidak didukung.", {
-        mimeType: "Gunakan format audio/wav, audio/webm, audio/mp4, atau audio/ogg.",
-      });
-    }
+    let normalizedMime = "";
+    let cleanedAudio = "";
 
-    const cleanedAudio = input.audioBase64.trim();
-    if (cleanedAudio.length < 32) {
-      throw new ValidationError("Data audio kosong atau terlalu pendek.", {
-        audioBase64: "Rekaman suara terlalu singkat untuk diproses.",
-      });
-    }
+    if (isTextMode) {
+      if (cleanedTranscript.length > 2_000) {
+        throw new ValidationError("Teks ucapan terlalu panjang.", {
+          transcriptText: "Maksimal 2000 karakter per segmen.",
+        });
+      }
+    } else {
+      normalizedMime = normalizeAudioMimeType(input.mimeType ?? "");
+      if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizedMime)) {
+        throw new ValidationError("Format audio tidak didukung.", {
+          mimeType: "Gunakan format audio/wav, audio/webm, audio/mp4, atau audio/ogg.",
+        });
+      }
 
-    if (cleanedAudio.length > MAX_AUDIO_BASE64_LENGTH) {
-      throw new ValidationError("Ukuran segmen audio melebihi batas maksimum.", {
-        audioBase64: "Potong segmen bicara menjadi maksimal 15 detik.",
-      });
+      cleanedAudio = input.audioBase64?.trim() ?? "";
+      if (cleanedAudio.length < 32) {
+        throw new ValidationError("Data audio kosong atau terlalu pendek.", {
+          audioBase64: "Rekaman suara terlalu singkat untuk diproses.",
+        });
+      }
+
+      if (cleanedAudio.length > MAX_AUDIO_BASE64_LENGTH) {
+        throw new ValidationError("Ukuran segmen audio melebihi batas maksimum.", {
+          audioBase64: "Potong segmen bicara menjadi maksimal 15 detik.",
+        });
+      }
     }
 
     const [session, existingSegment, recentContext] = await Promise.all([
@@ -103,14 +118,24 @@ export class InterpretMeetingAudioUseCase {
       windowSeconds: 60,
     });
 
-    const interpreted = await this.deps.interpreter.interpret({
-      audioBase64: cleanedAudio,
-      mimeType: normalizedMime,
-      sourceLang: input.sourceLang ?? session.sourceLang,
-      targetLang: input.targetLang ?? session.targetLang,
-      directionMode: input.directionMode ?? session.directionMode,
-      recentContext,
-    });
+    const interpreted =
+      isTextMode && this.deps.interpreter.translateText
+        ? await this.deps.interpreter.translateText({
+            transcriptText: cleanedTranscript,
+            detectedLang: input.detectedLang,
+            sourceLang: input.sourceLang ?? session.sourceLang,
+            targetLang: input.targetLang ?? session.targetLang,
+            directionMode: input.directionMode ?? session.directionMode,
+            recentContext,
+          })
+        : await this.deps.interpreter.interpret({
+            audioBase64: cleanedAudio,
+            mimeType: normalizedMime,
+            sourceLang: input.sourceLang ?? session.sourceLang,
+            targetLang: input.targetLang ?? session.targetLang,
+            directionMode: input.directionMode ?? session.directionMode,
+            recentContext,
+          });
 
     if (!interpreted.isSpeech) {
       return {

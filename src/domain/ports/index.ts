@@ -127,6 +127,15 @@ export interface SpeechInterpretRequest {
   readonly recentContext: readonly MeetingContextTurn[];
 }
 
+export interface TextUtteranceTranslateRequest {
+  readonly transcriptText: string;
+  readonly detectedLang?: string;
+  readonly sourceLang: MeetingSourceLang;
+  readonly targetLang: MeetingTargetLang;
+  readonly directionMode: MeetingDirectionMode;
+  readonly recentContext: readonly MeetingContextTurn[];
+}
+
 export interface SpeechInterpretResult {
   readonly isSpeech: boolean;
   readonly detectedLang: string;
@@ -138,6 +147,7 @@ export interface SpeechInterpretResult {
 
 export interface SpeechInterpreterPort {
   interpret(request: SpeechInterpretRequest): Promise<SpeechInterpretResult>;
+  translateText?(request: TextUtteranceTranslateRequest): Promise<SpeechInterpretResult>;
 }
 
 export interface MeetingSummaryRequest {
