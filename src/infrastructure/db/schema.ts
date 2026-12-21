@@ -93,6 +93,42 @@ export const rateLimitEvents = sqliteTable("rate_limit_events", {
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+export const meetingSessions = sqliteTable("meeting_sessions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  sourceLang: text("source_lang").notNull().default("zh"),
+  targetLang: text("target_lang").notNull().default("id"),
+  directionMode: text("direction_mode").notNull().default("two_way"),
+  summaryJson: text("summary_json"),
+  segmentCount: integer("segment_count").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+});
+
+export const meetingSegments = sqliteTable("meeting_segments", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id")
+    .notNull()
+    .references(() => meetingSessions.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  sequenceNo: integer("sequence_no").notNull(),
+  idempotencyKey: text("idempotency_key"),
+  detectedLang: text("detected_lang").notNull(),
+  originalText: text("original_text").notNull(),
+  romanization: text("romanization"),
+  translatedText: text("translated_text").notNull(),
+  audioSource: text("audio_source").notNull().default("mic"),
+  durationMs: integer("duration_ms").notNull().default(0),
+  llmModel: text("llm_model").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const dbSchema = {
   user,
   session,
@@ -101,4 +137,6 @@ export const dbSchema = {
   translationCatalog,
   userHistories,
   rateLimitEvents,
+  meetingSessions,
+  meetingSegments,
 };

@@ -1,4 +1,15 @@
 import type {
+  MeetingAudioSource,
+  MeetingDirectionMode,
+  MeetingSourceLang,
+  MeetingTargetLang,
+} from "@/src/domain/entities/meeting";
+import type {
+  MeetingSegmentDto,
+  MeetingSessionDetailDto,
+  MeetingSessionSummaryDto,
+} from "@/src/infrastructure/http/meeting-dtos";
+import type {
   HistoryDetailDto,
   HistorySummaryDto,
   ProblemDetailsBody,
@@ -185,5 +196,158 @@ export const apiClient = {
     if (!response.ok) {
       await parseErrorResponse(response);
     }
+  },
+
+  async listMeetings(params?: {
+    query?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<{ items: MeetingSessionSummaryDto[]; nextCursor: string | null }> {
+    const search = new URLSearchParams();
+    if (params?.query) search.set("q", params.query);
+    if (params?.cursor) search.set("cursor", params.cursor);
+    if (params?.limit) search.set("limit", String(params.limit));
+
+    const qs = search.toString();
+    const response = await fetch(`/api/v1/meetings${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    return (await response.json()) as {
+      items: MeetingSessionSummaryDto[];
+      nextCursor: string | null;
+    };
+  },
+
+  async createMeeting(input?: {
+    title?: string;
+    sourceLang?: MeetingSourceLang;
+    targetLang?: MeetingTargetLang;
+    directionMode?: MeetingDirectionMode;
+  }): Promise<MeetingSessionDetailDto> {
+    const response = await fetch("/api/v1/meetings", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input ?? {}),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: MeetingSessionDetailDto };
+    return body.data;
+  },
+
+  async getMeetingDetail(sessionId: string): Promise<MeetingSessionDetailDto> {
+    const response = await fetch(`/api/v1/meetings/${encodeURIComponent(sessionId)}`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: MeetingSessionDetailDto };
+    return body.data;
+  },
+
+  async updateMeeting(
+    sessionId: string,
+    input: {
+      title?: string;
+      sourceLang?: MeetingSourceLang;
+      targetLang?: MeetingTargetLang;
+      directionMode?: MeetingDirectionMode;
+    },
+  ): Promise<MeetingSessionDetailDto> {
+    const response = await fetch(`/api/v1/meetings/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: MeetingSessionDetailDto };
+    return body.data;
+  },
+
+  async deleteMeeting(sessionId: string): Promise<void> {
+    const response = await fetch(`/api/v1/meetings/${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+  },
+
+  async interpretMeetingAudio(
+    sessionId: string,
+    input: {
+      audioBase64: string;
+      mimeType: string;
+      audioSource: MeetingAudioSource;
+      durationMs: number;
+      sourceLang?: MeetingSourceLang;
+      targetLang?: MeetingTargetLang;
+      directionMode?: MeetingDirectionMode;
+      idempotencyKey?: string;
+    },
+  ): Promise<{ skipped: boolean; reason?: string; data: MeetingSegmentDto | null }> {
+    const key = input.idempotencyKey ?? crypto.randomUUID();
+    const response = await fetch(`/api/v1/meetings/${encodeURIComponent(sessionId)}/segments`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify({
+        audioBase64: input.audioBase64,
+        mimeType: input.mimeType,
+        audioSource: input.audioSource,
+        durationMs: input.durationMs,
+        sourceLang: input.sourceLang,
+        targetLang: input.targetLang,
+        directionMode: input.directionMode,
+      }),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    return (await response.json()) as {
+      skipped: boolean;
+      reason?: string;
+      data: MeetingSegmentDto | null;
+    };
+  },
+
+  async summarizeMeeting(sessionId: string): Promise<MeetingSessionDetailDto> {
+    const response = await fetch(`/api/v1/meetings/${encodeURIComponent(sessionId)}/summary`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: MeetingSessionDetailDto };
+    return body.data;
   },
 };

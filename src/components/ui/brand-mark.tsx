@@ -30,7 +30,7 @@ export function BrandMark({ size = 36 }: { readonly size?: number }) {
           letterSpacing: "-0.04em",
         }}
       >
-        SS
+        VS
       </text>
     </svg>
   );

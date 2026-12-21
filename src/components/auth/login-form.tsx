@@ -45,8 +45,8 @@ export function LoginForm() {
     <AuthCard
       activeRoute="login"
       eyebrow="Akses akun"
-      heading="Masuk ke ruang bacamu"
-      subheading="Lanjutkan membaca arsip terjemahan lirik lagu pribadimu."
+      heading="Masuk ke VoiceSense"
+      subheading="Lanjutkan sesi terjemahan meeting Mandarin dan arsip lirik lagumu."
       footerPrompt="Belum punya akun?"
       footerLinkLabel="Buat akun baru"
       footerLinkHref="/register"

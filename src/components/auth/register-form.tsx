@@ -55,7 +55,7 @@ export function RegisterForm() {
       activeRoute="register"
       eyebrow="Pendaftaran"
       heading="Buat akun baru"
-      subheading="Simpan riwayat terjemahan lagu dan makna ceritanya di ruang pribadimu."
+      subheading="Mulai terjemahan live meeting Mandarin, ringkasan rapat, dan arsip lirik lagumu."
       footerPrompt="Sudah punya akun?"
       footerLinkLabel="Masuk di sini"
       footerLinkHref="/login"
@@ -133,7 +133,7 @@ export function RegisterForm() {
 
         <div className="pt-2">
           <button type="submit" disabled={submitting} className="pill-primary w-full">
-            {submitting ? "Membuat akun..." : "Daftar dan mulai membaca"}
+            {submitting ? "Membuat akun..." : "Daftar dan mulai"}
           </button>
         </div>
       </form>

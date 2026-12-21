@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SongSense - Terjemahan & Makna Lirik Lagu",
+  title: "VoiceSense - Live Meeting Translation & Terjemahan Lirik AI",
   description:
-    "Tempel lirik lagu berbahasa Inggris, baca terjemahan bahasa Indonesia baris per baris beserta makna keseluruhan cerita lagunya, dan simpan riwayat bacamu.",
+    "Asisten AI untuk menerjemahkan percakapan meeting Mandarin secara otomatis dan real-time, lengkap dengan ringkasan rapat, serta ruang baca terjemahan lirik lagu.",
 };
 
 export const viewport: Viewport = {
@@ -13,7 +13,7 @@ export const viewport: Viewport = {
 };
 
 // Defaults to the signature warm linen theme unless the user explicitly chose dark mode.
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("songsense-theme");document.documentElement.dataset.theme=(t==="dark"||t==="light")?t:"light";}catch(e){document.documentElement.dataset.theme="light";}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("voicesense-theme")||localStorage.getItem("songsense-theme");document.documentElement.dataset.theme=(t==="dark"||t==="light")?t:"light";}catch(e){document.documentElement.dataset.theme="light";}})();`;
 
 export default function RootLayout({
   children,

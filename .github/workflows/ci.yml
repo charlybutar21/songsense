@@ -97,7 +97,7 @@ jobs:
           BASE_URL: ${{ vars.PROD_BASE_URL || 'https://songsense.charlymicolas21.workers.dev' }}
         run: |
           curl --fail --silent --show-error "${BASE_URL}/api/health/ready" | grep -q '"status":"ready"'
-          curl --fail --silent --show-error "${BASE_URL}/login" | grep -q 'SongSense'
+          curl --fail --silent --show-error "${BASE_URL}/login" | grep -q 'VoiceSense'
 
       - name: Automatic Worker Rollback on Smoke Test Failure
         if: failure() && steps.check_secrets.outputs.configured == 'true' && steps.smoke_test.outcome == 'failure'

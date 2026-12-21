@@ -8,7 +8,7 @@ import { getRuntimeEnv } from "@/src/infrastructure/runtime-env";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Masuk - SongSense",
+  title: "Masuk - VoiceSense",
 };
 
 export default async function LoginPage() {

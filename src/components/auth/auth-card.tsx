@@ -31,7 +31,7 @@ export function AuthCard({
       <header className="mx-auto flex h-[4.5rem] w-full max-w-[72rem] items-center justify-between px-5 sm:px-10">
         <Link
           href="/login"
-          aria-label="SongSense"
+          aria-label="VoiceSense"
           className="inline-flex items-center gap-2.5 text-[var(--ink)] no-underline"
         >
           <BrandMark size={36} />
@@ -67,18 +67,18 @@ export function AuthCard({
 
       <main className="mx-auto flex w-full max-w-[72rem] flex-1 flex-col justify-center px-5 py-8 sm:px-10">
         <div className="font-mono-meta mb-8 flex items-center justify-between gap-4 text-[0.68rem] tracking-[0.04em] text-[var(--muted)]">
-          <span>Personal lyric reader</span>
-          <span className="hidden sm:inline">Lyrics · translation · meaning · archive</span>
+          <span>AI live interpreter & lyric reader</span>
+          <span className="hidden sm:inline">Live meeting · Mandarin · lyrics · archive</span>
         </div>
 
         <div className="grid w-full items-start gap-12 lg:grid-cols-[1.2fr_0.95fr] lg:gap-16">
           <section className="space-y-6">
             <div>
               <p className="mb-3 text-sm text-[var(--muted)]">
-                Baca lirik Barat dengan lebih tenang.
+                Pahami setiap percakapan meeting dan lirik dengan lebih tenang.
               </p>
               <h1 className="font-editorial m-0 text-[clamp(3rem,5.4vw,4.6rem)] leading-[0.96] font-normal tracking-[-0.055em] text-[var(--ink)]">
-                Song
+                Voice
                 <em className="mt-[0.06em] ml-[0.38em] block text-[var(--accent)] italic">
                   Sense
                 </em>
@@ -86,22 +86,22 @@ export function AuthCard({
             </div>
 
             <p className="max-w-lg text-[0.95rem] leading-relaxed text-[var(--ink-secondary)]">
-              Tempel lirik lagu favoritmu, lihat judul dan penyanyinya dikenali otomatis, nikmati terjemahan bahasa Indonesia baris demi baris yang natural, lalu simpan semuanya di arsip pribadimu.
+              Dengarkan dan terjemahkan meeting berbahasa Mandarin secara otomatis saat pembicara mulai berbicara, lengkap dengan Pinyin dan ringkasan rapat, atau nikmati ruang baca terjemahan lirik lagu baris demi baris.
             </p>
 
             <div className="border-t border-[var(--line)] pt-5">
               <p className="font-mono-meta text-[0.66rem] tracking-[0.04em] text-[var(--muted)] uppercase">
-                Contoh format baca
+                Contoh terjemahan live meeting
               </p>
               <p className="font-editorial mt-2 text-lg font-normal tracking-[-0.02em] text-[var(--ink)]">
-                Yellow <span className="text-[var(--accent)] italic">Coldplay</span>
+                Mandarin <span className="text-[var(--accent)] italic">→ Bahasa Indonesia</span>
               </p>
               <div className="mt-3 space-y-1">
                 <p className="font-editorial text-base text-[var(--ink)]">
-                  Look at the stars, look how they shine for you
+                  Kita perlu menyelesaikan integrasi API sebelum hari Jumat minggu ini.
                 </p>
                 <p className="text-sm text-[var(--muted)]">
-                  Lihatlah bintang-bintang itu, lihat betapa terangnya mereka bersinar untukmu
+                  我们需要在本周五之前完成 API 集成。 · Wǒmen xūyào zài běn zhōuwǔ zhīqián wánchéng API jíchéng.
                 </p>
               </div>
             </div>

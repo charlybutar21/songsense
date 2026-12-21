@@ -18,7 +18,7 @@ export function ThemeToggle() {
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try {
-      localStorage.setItem("songsense-theme", next);
+      localStorage.setItem("voicesense-theme", next);
     } catch {
       // Ignore storage errors in restricted private browsing modes.
     }

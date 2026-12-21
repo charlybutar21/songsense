@@ -1,21 +1,27 @@
 "use client";
 
-import { History, LogOut } from "lucide-react";
+import { History, LogOut, Mic, Music2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HistorySidebar } from "@/src/components/lyrics/history-sidebar";
 import { LyricsInputForm } from "@/src/components/lyrics/lyrics-input-form";
 import { LyricsReader } from "@/src/components/lyrics/lyrics-reader";
+import { LiveMeetingWorkspace } from "@/src/components/meeting/live-meeting-workspace";
+import { MeetingHistorySidebar } from "@/src/components/meeting/meeting-history-sidebar";
 import { BrandMark } from "@/src/components/ui/brand-mark";
 import { AppErrorBoundary } from "@/src/components/ui/error-boundary";
 import { ReadingSkeleton, TranslationProgressState } from "@/src/components/ui/reading-skeleton";
 import { ThemeToggle } from "@/src/components/ui/theme-toggle";
+import type { MeetingSessionSummaryDto } from "@/src/infrastructure/http/meeting-dtos";
 import type {
   HistoryDetailDto,
   HistorySummaryDto,
 } from "@/src/infrastructure/http/problem-details";
 import { ApiClientError, apiClient } from "@/src/lib/api-client";
+import { useMeetingStore } from "@/src/store/meeting.store";
 import { useReaderStore } from "@/src/store/reader.store";
+
+type AppFeatureTab = "meeting" | "lyrics";
 
 interface WorkspaceShellProps {
   readonly user: {
@@ -25,18 +31,24 @@ interface WorkspaceShellProps {
   };
   readonly initialHistory: readonly HistorySummaryDto[];
   readonly initialNextCursor: string | null;
+  readonly initialMeetings: readonly MeetingSessionSummaryDto[];
+  readonly initialMeetingsNextCursor: string | null;
 }
 
 export function WorkspaceShell({
   user,
   initialHistory,
   initialNextCursor,
+  initialMeetings,
+  initialMeetingsNextCursor,
 }: WorkspaceShellProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AppFeatureTab>("meeting");
   const [signingOut, setSigningOut] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const hydratedRef = useRef(false);
-  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lyricsSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const meetingSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const {
     mode,
@@ -66,14 +78,43 @@ export function WorkspaceShell({
     setMobileHistoryOpen,
   } = useReaderStore();
 
+  const {
+    sessions: meetingSessions,
+    nextCursor: meetingNextCursor,
+    activeSession,
+    searchQuery: meetingSearchQuery,
+    isLoadingList: isLoadingMeetings,
+    isLoadingDetail: isLoadingMeetingDetail,
+    listError: meetingListError,
+    captureStatus,
+    setInitialSessions,
+    setSessionsList,
+    appendSessionsList,
+    setActiveSession,
+    removeSession,
+    setSearchQuery: setMeetingSearchQuery,
+    setLoadingList: setLoadingMeetings,
+    setLoadingDetail: setLoadingMeetingDetail,
+    setErrorMessage: setMeetingErrorMessage,
+    setListError: setMeetingListError,
+  } = useMeetingStore();
+
   useEffect(() => {
     if (!hydratedRef.current) {
       hydratedRef.current = true;
       setInitialHistory([...initialHistory], initialNextCursor);
+      setInitialSessions([...initialMeetings], initialMeetingsNextCursor);
     }
-  }, [initialHistory, initialNextCursor, setInitialHistory]);
+  }, [
+    initialHistory,
+    initialMeetings,
+    initialMeetingsNextCursor,
+    initialNextCursor,
+    setInitialHistory,
+    setInitialSessions,
+  ]);
 
-  const fetchHistory = useCallback(
+  const fetchLyricsHistory = useCallback(
     async (query: string, cursor?: string) => {
       setLoadingHistory(true);
       setHistoryError(null);
@@ -103,13 +144,53 @@ export function WorkspaceShell({
     [appendHistoryList, router, setHistoryError, setHistoryList, setLoadingHistory],
   );
 
-  function handleSearchChange(nextQuery: string) {
+  const fetchMeetingSessions = useCallback(
+    async (query: string, cursor?: string) => {
+      setLoadingMeetings(true);
+      setMeetingListError(null);
+      try {
+        const page = await apiClient.listMeetings({
+          query: query.trim() || undefined,
+          cursor,
+          limit: 20,
+        });
+        if (cursor) {
+          appendSessionsList(page.items, page.nextCursor);
+        } else {
+          setSessionsList(page.items, page.nextCursor);
+        }
+      } catch (error) {
+        if (error instanceof ApiClientError && error.status === 401) {
+          router.push("/login");
+          return;
+        }
+        setMeetingListError(
+          error instanceof Error ? error.message : "Gagal memuat daftar sesi meeting.",
+        );
+      } finally {
+        setLoadingMeetings(false);
+      }
+    },
+    [appendSessionsList, router, setLoadingMeetings, setMeetingListError, setSessionsList],
+  );
+
+  function handleLyricsSearchChange(nextQuery: string) {
     setSearchQuery(nextQuery);
-    if (searchDebounceRef.current) {
-      clearTimeout(searchDebounceRef.current);
+    if (lyricsSearchDebounceRef.current) {
+      clearTimeout(lyricsSearchDebounceRef.current);
     }
-    searchDebounceRef.current = setTimeout(() => {
-      void fetchHistory(nextQuery);
+    lyricsSearchDebounceRef.current = setTimeout(() => {
+      void fetchLyricsHistory(nextQuery);
+    }, 280);
+  }
+
+  function handleMeetingSearchChange(nextQuery: string) {
+    setMeetingSearchQuery(nextQuery);
+    if (meetingSearchDebounceRef.current) {
+      clearTimeout(meetingSearchDebounceRef.current);
+    }
+    meetingSearchDebounceRef.current = setTimeout(() => {
+      void fetchMeetingSessions(nextQuery);
     }, 280);
   }
 
@@ -131,6 +212,36 @@ export function WorkspaceShell({
       setMode("compose");
     } finally {
       setLoadingDetail(false);
+    }
+  }
+
+  async function handleSelectMeeting(sessionId: string) {
+    setLoadingMeetingDetail(true);
+    setMeetingErrorMessage(null);
+    try {
+      const detail = await apiClient.getMeetingDetail(sessionId);
+      setActiveSession(detail);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        router.push("/login");
+        return;
+      }
+      setMeetingErrorMessage(
+        error instanceof Error ? error.message : "Gagal membuka sesi meeting.",
+      );
+    } finally {
+      setLoadingMeetingDetail(false);
+    }
+  }
+
+  async function handleDeleteMeeting(sessionId: string) {
+    try {
+      await apiClient.deleteMeeting(sessionId);
+      removeSession(sessionId);
+    } catch (error) {
+      setMeetingErrorMessage(
+        error instanceof Error ? error.message : "Gagal menghapus sesi meeting.",
+      );
     }
   }
 
@@ -227,7 +338,7 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => setMobileHistoryOpen(true)}
-              aria-label="Buka arsip riwayat"
+              aria-label={activeTab === "meeting" ? "Buka arsip meeting" : "Buka arsip lirik"}
               aria-expanded={mobileHistoryOpen}
               className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--line)] text-[var(--ink)] lg:hidden"
             >
@@ -237,50 +348,57 @@ export function WorkspaceShell({
             <button
               type="button"
               onClick={() => {
-                setActiveTranslation(null);
-                setMode("compose");
+                if (activeTab === "meeting") {
+                  setActiveSession(null);
+                } else {
+                  setActiveTranslation(null);
+                  setMode("compose");
+                }
               }}
-              aria-label="SongSense - Terjemahkan baru"
+              aria-label="VoiceSense - Mulai sesi baru"
               className="inline-flex items-center gap-2.5 text-[var(--ink)]"
             >
               <BrandMark size={34} />
               <span className="font-editorial text-xl tracking-[-0.03em] text-[var(--ink)]">
-                Song<em className="text-[var(--accent)] italic">Sense</em>
+                Voice<em className="text-[var(--accent)] italic">Sense</em>
               </span>
             </button>
           </div>
 
-          <nav
-            aria-label="Navigasi ruang baca"
-            className="hidden items-center gap-7 text-sm font-medium sm:flex"
-          >
+          <nav aria-label="Mode utama VoiceSense" className="flex items-center gap-1 sm:gap-2">
             <button
               type="button"
-              onClick={() => {
-                setActiveTranslation(null);
-                setMode("compose");
-              }}
-              className={`py-1 transition-colors ${
-                mode === "compose"
-                  ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
-                  : "text-[var(--ink)] hover:text-[var(--accent)]"
+              onClick={() => setActiveTab("meeting")}
+              aria-current={activeTab === "meeting" ? "page" : undefined}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                activeTab === "meeting"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "text-[var(--ink-secondary)] hover:text-[var(--accent)]"
               }`}
             >
-              Terjemahkan
+              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Live Meeting</span>
+              {captureStatus !== "idle" ? (
+                <span
+                  aria-label="Sedang mendengarkan"
+                  className="h-2 w-2 rounded-full bg-[var(--accent)]"
+                />
+              ) : null}
             </button>
-            {activeTranslation ? (
-              <button
-                type="button"
-                onClick={() => setMode("read")}
-                className={`py-1 transition-colors ${
-                  mode === "read"
-                    ? "border-b-2 border-[var(--accent)] text-[var(--accent)]"
-                    : "text-[var(--ink)] hover:text-[var(--accent)]"
-                }`}
-              >
-                Bacaan Aktif
-              </button>
-            ) : null}
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("lyrics")}
+              aria-current={activeTab === "lyrics" ? "page" : undefined}
+              className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                activeTab === "lyrics"
+                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                  : "text-[var(--ink-secondary)] hover:text-[var(--accent)]"
+              }`}
+            >
+              <Music2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lirik Lagu</span>
+            </button>
           </nav>
 
           <div className="flex items-center gap-2.5">
@@ -302,64 +420,98 @@ export function WorkspaceShell({
         </header>
 
         <div className="flex flex-1">
-          <HistorySidebar
-            items={historyItems}
-            activeId={mode === "read" ? (activeTranslation?.id ?? null) : null}
-            searchQuery={searchQuery}
-            isLoading={isLoadingHistory}
-            errorMessage={historyError}
-            hasMore={Boolean(nextCursor)}
-            mobileOpen={mobileHistoryOpen}
-            onSearchChange={handleSearchChange}
-            onSelectItem={(id) => void handleSelectHistory(id)}
-            onCreateNew={() => {
-              setActiveTranslation(null);
-              setMode("compose");
-            }}
-            onLoadMore={() => {
-              if (nextCursor) {
-                void fetchHistory(searchQuery, nextCursor);
-              }
-            }}
-            onRetryLoad={() => void fetchHistory(searchQuery)}
-            onCloseMobile={() => setMobileHistoryOpen(false)}
-          />
-
-          <main className="flex-1 px-5 py-8 sm:px-10 sm:py-12">
-            {isTranslating ? (
-              <TranslationProgressState />
-            ) : isLoadingDetail ? (
-              <ReadingSkeleton label="Membuka terjemahan dari arsip riwayat..." />
-            ) : mode === "read" && activeTranslation ? (
-              <>
-                {errorMessage ? (
-                  <div
-                    role="alert"
-                    className="mx-auto mb-5 max-w-3xl rounded border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
-                  >
-                    {errorMessage}
-                  </div>
-                ) : null}
-                <LyricsReader
-                  item={activeTranslation}
-                  isMutating={isMutating}
-                  onUpdateMetadata={handleUpdateMetadata}
-                  onRetranslate={handleRetranslate}
-                  onDelete={handleDeleteHistory}
-                  onNewTranslation={() => {
-                    setActiveTranslation(null);
-                    setMode("compose");
-                  }}
-                />
-              </>
-            ) : (
-              <LyricsInputForm
-                isSubmitting={isTranslating}
-                errorMessage={errorMessage}
-                onSubmitLyrics={handleTranslateLyrics}
+          {activeTab === "meeting" ? (
+            <>
+              <MeetingHistorySidebar
+                items={meetingSessions}
+                activeId={activeSession?.id ?? null}
+                searchQuery={meetingSearchQuery}
+                isLoading={isLoadingMeetings}
+                errorMessage={meetingListError}
+                hasMore={Boolean(meetingNextCursor)}
+                mobileOpen={mobileHistoryOpen}
+                onSearchChange={handleMeetingSearchChange}
+                onSelectSession={(id) => void handleSelectMeeting(id)}
+                onCreateNew={() => setActiveSession(null)}
+                onLoadMore={() => {
+                  if (meetingNextCursor) {
+                    void fetchMeetingSessions(meetingSearchQuery, meetingNextCursor);
+                  }
+                }}
+                onRetryLoad={() => void fetchMeetingSessions(meetingSearchQuery)}
+                onCloseMobile={() => setMobileHistoryOpen(false)}
               />
-            )}
-          </main>
+
+              <main className="flex-1 px-5 py-7 sm:px-10 sm:py-10">
+                {isLoadingMeetingDetail ? (
+                  <ReadingSkeleton label="Membuka arsip sesi meeting..." />
+                ) : (
+                  <LiveMeetingWorkspace onDeleteActive={handleDeleteMeeting} />
+                )}
+              </main>
+            </>
+          ) : (
+            <>
+              <HistorySidebar
+                items={historyItems}
+                activeId={mode === "read" ? (activeTranslation?.id ?? null) : null}
+                searchQuery={searchQuery}
+                isLoading={isLoadingHistory}
+                errorMessage={historyError}
+                hasMore={Boolean(nextCursor)}
+                mobileOpen={mobileHistoryOpen}
+                onSearchChange={handleLyricsSearchChange}
+                onSelectItem={(id) => void handleSelectHistory(id)}
+                onCreateNew={() => {
+                  setActiveTranslation(null);
+                  setMode("compose");
+                }}
+                onLoadMore={() => {
+                  if (nextCursor) {
+                    void fetchLyricsHistory(searchQuery, nextCursor);
+                  }
+                }}
+                onRetryLoad={() => void fetchLyricsHistory(searchQuery)}
+                onCloseMobile={() => setMobileHistoryOpen(false)}
+              />
+
+              <main className="flex-1 px-5 py-8 sm:px-10 sm:py-12">
+                {isTranslating ? (
+                  <TranslationProgressState />
+                ) : isLoadingDetail ? (
+                  <ReadingSkeleton label="Membuka terjemahan dari arsip riwayat..." />
+                ) : mode === "read" && activeTranslation ? (
+                  <>
+                    {errorMessage ? (
+                      <div
+                        role="alert"
+                        className="mx-auto mb-5 max-w-3xl rounded border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-sm text-[var(--danger)]"
+                      >
+                        {errorMessage}
+                      </div>
+                    ) : null}
+                    <LyricsReader
+                      item={activeTranslation}
+                      isMutating={isMutating}
+                      onUpdateMetadata={handleUpdateMetadata}
+                      onRetranslate={handleRetranslate}
+                      onDelete={handleDeleteHistory}
+                      onNewTranslation={() => {
+                        setActiveTranslation(null);
+                        setMode("compose");
+                      }}
+                    />
+                  </>
+                ) : (
+                  <LyricsInputForm
+                    isSubmitting={isTranslating}
+                    errorMessage={errorMessage}
+                    onSubmitLyrics={handleTranslateLyrics}
+                  />
+                )}
+              </main>
+            </>
+          )}
         </div>
       </div>
     </AppErrorBoundary>

@@ -1,4 +1,15 @@
 import type {
+  MeetingAudioSource,
+  MeetingContextTurn,
+  MeetingDirectionMode,
+  MeetingSegment,
+  MeetingSessionDetail,
+  MeetingSessionSummary,
+  MeetingSourceLang,
+  MeetingSummary,
+  MeetingTargetLang,
+} from "@/src/domain/entities/meeting";
+import type {
   CanonicalTranslation,
   DetectionConfidence,
   SongLookupCandidate,
@@ -105,4 +116,112 @@ export interface IdGeneratorPort {
 
 export interface ClockPort {
   now(): Date;
+}
+
+export interface SpeechInterpretRequest {
+  readonly audioBase64: string;
+  readonly mimeType: string;
+  readonly sourceLang: MeetingSourceLang;
+  readonly targetLang: MeetingTargetLang;
+  readonly directionMode: MeetingDirectionMode;
+  readonly recentContext: readonly MeetingContextTurn[];
+}
+
+export interface SpeechInterpretResult {
+  readonly isSpeech: boolean;
+  readonly detectedLang: string;
+  readonly originalText: string;
+  readonly romanization: string | null;
+  readonly translatedText: string;
+  readonly modelUsed: string;
+}
+
+export interface SpeechInterpreterPort {
+  interpret(request: SpeechInterpretRequest): Promise<SpeechInterpretResult>;
+}
+
+export interface MeetingSummaryRequest {
+  readonly title: string;
+  readonly targetLang: MeetingTargetLang;
+  readonly segments: readonly MeetingContextTurn[];
+}
+
+export interface MeetingSummaryResult {
+  readonly summary: MeetingSummary;
+  readonly modelUsed: string;
+}
+
+export interface MeetingSummarizerPort {
+  summarize(request: MeetingSummaryRequest): Promise<MeetingSummaryResult>;
+}
+
+export interface MeetingSessionListPage {
+  readonly items: readonly MeetingSessionSummary[];
+  readonly nextCursor: string | null;
+}
+
+export interface CreateMeetingSessionRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly title: string;
+  readonly sourceLang: MeetingSourceLang;
+  readonly targetLang: MeetingTargetLang;
+  readonly directionMode: MeetingDirectionMode;
+  readonly now: Date;
+}
+
+export interface AppendMeetingSegmentRecord {
+  readonly id: string;
+  readonly sessionId: string;
+  readonly userId: string;
+  readonly idempotencyKey: string | null;
+  readonly detectedLang: string;
+  readonly originalText: string;
+  readonly romanization: string | null;
+  readonly translatedText: string;
+  readonly audioSource: MeetingAudioSource;
+  readonly durationMs: number;
+  readonly llmModel: string;
+  readonly now: Date;
+}
+
+export interface MeetingSessionRepository {
+  createSession(input: CreateMeetingSessionRecord): Promise<MeetingSessionDetail>;
+  listByUser(params: {
+    readonly userId: string;
+    readonly query?: string;
+    readonly cursor?: string;
+    readonly limit: number;
+  }): Promise<MeetingSessionListPage>;
+  findByIdForUser(sessionId: string, userId: string): Promise<MeetingSessionDetail | null>;
+  findSegmentByIdempotencyKey(
+    userId: string,
+    idempotencyKey: string,
+  ): Promise<MeetingSegment | null>;
+  listRecentContextSegments(
+    sessionId: string,
+    userId: string,
+    limit: number,
+  ): Promise<readonly MeetingContextTurn[]>;
+  appendSegment(input: AppendMeetingSegmentRecord): Promise<MeetingSegment>;
+  updateSessionForUser(params: {
+    readonly sessionId: string;
+    readonly userId: string;
+    readonly title?: string;
+    readonly sourceLang?: MeetingSourceLang;
+    readonly targetLang?: MeetingTargetLang;
+    readonly directionMode?: MeetingDirectionMode;
+    readonly now: Date;
+  }): Promise<MeetingSessionDetail | null>;
+  saveSummaryForUser(params: {
+    readonly sessionId: string;
+    readonly userId: string;
+    readonly summary: MeetingSummary;
+    readonly now: Date;
+  }): Promise<MeetingSessionDetail | null>;
+  softDeleteForUser(params: {
+    readonly sessionId: string;
+    readonly userId: string;
+    readonly now: Date;
+  }): Promise<boolean>;
 }

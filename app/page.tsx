@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/src/components/lyrics/workspace-shell";
 import { createAppContainer } from "@/src/infrastructure/container";
+import { toMeetingSessionSummaryDto } from "@/src/infrastructure/http/meeting-dtos";
 import { toHistorySummaryDto } from "@/src/infrastructure/http/problem-details";
 import { getRuntimeEnv } from "@/src/infrastructure/runtime-env";
 
@@ -16,16 +17,24 @@ export default async function HomePage() {
     redirect("/login");
   }
 
-  const initialPage = await container.listUserHistory.execute({
-    userId: sessionUser.id,
-    limit: 20,
-  });
+  const [initialLyricsPage, initialMeetingsPage] = await Promise.all([
+    container.listUserHistory.execute({
+      userId: sessionUser.id,
+      limit: 20,
+    }),
+    container.listMeetingSessions.execute({
+      userId: sessionUser.id,
+      limit: 20,
+    }),
+  ]);
 
   return (
     <WorkspaceShell
       user={sessionUser}
-      initialHistory={initialPage.items.map(toHistorySummaryDto)}
-      initialNextCursor={initialPage.nextCursor}
+      initialHistory={initialLyricsPage.items.map(toHistorySummaryDto)}
+      initialNextCursor={initialLyricsPage.nextCursor}
+      initialMeetings={initialMeetingsPage.items.map(toMeetingSessionSummaryDto)}
+      initialMeetingsNextCursor={initialMeetingsPage.nextCursor}
     />
   );
 }
