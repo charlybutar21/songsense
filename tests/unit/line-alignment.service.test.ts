@@ -42,6 +42,7 @@ describe("alignTranslatedLines & plain-text formatter", () => {
     const plainText = formatTranslationAsPlainText({
       title: "Yellow",
       artist: "Coldplay",
+      releaseYear: 2000,
       translatedLines: aligned,
       songMeaning: {
         summary: "Lagu tentang kekaguman dan pengabdian tulus kepada seseorang yang dicintai.",
@@ -50,7 +51,7 @@ describe("alignTranslatedLines & plain-text formatter", () => {
       },
     });
 
-    expect(plainText).toContain("Yellow - Coldplay");
+    expect(plainText).toContain("Yellow - Coldplay (2000)");
     expect(plainText).toContain("Look at the stars\nLihatlah bintang-bintang itu");
     expect(plainText).toContain("Makna Keseluruhan Cerita Lagu:\nLagu tentang kekaguman");
   });

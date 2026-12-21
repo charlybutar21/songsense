@@ -11,6 +11,7 @@ import {
 const updateMetadataBodySchema = z.object({
   title: z.string({ error: "Judul lagu wajib diisi." }),
   artist: z.string({ error: "Nama penyanyi wajib diisi." }),
+  releaseYear: z.number().int().nullable().optional(),
 });
 
 interface RouteContext {
@@ -54,6 +55,7 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Re
       historyId: id,
       title: parsed.title,
       artist: parsed.artist,
+      releaseYear: parsed.releaseYear,
     });
 
     return jsonResponse({ data: toHistoryDetailDto(updated) }, 200, correlationId);

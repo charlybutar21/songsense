@@ -159,7 +159,7 @@ export const apiClient = {
 
   async updateMetadata(
     historyId: string,
-    input: { title: string; artist: string },
+    input: { title: string; artist: string; releaseYear?: number | null },
   ): Promise<HistoryDetailDto> {
     const response = await fetch(`/api/v1/translations/${encodeURIComponent(historyId)}`, {
       method: "PATCH",

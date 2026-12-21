@@ -8,7 +8,7 @@ import { LyricsInputForm } from "@/src/components/lyrics/lyrics-input-form";
 import { LyricsReader } from "@/src/components/lyrics/lyrics-reader";
 import { BrandMark } from "@/src/components/ui/brand-mark";
 import { AppErrorBoundary } from "@/src/components/ui/error-boundary";
-import { ReadingSkeleton } from "@/src/components/ui/reading-skeleton";
+import { ReadingSkeleton, TranslationProgressState } from "@/src/components/ui/reading-skeleton";
 import { ThemeToggle } from "@/src/components/ui/theme-toggle";
 import type {
   HistoryDetailDto,
@@ -179,10 +179,15 @@ export function WorkspaceShell({
     }
   }
 
-  async function handleUpdateMetadata(historyId: string, title: string, artist: string) {
+  async function handleUpdateMetadata(
+    historyId: string,
+    title: string,
+    artist: string,
+    releaseYear: number | null,
+  ) {
     setIsMutating(true);
     try {
-      const updated = await apiClient.updateMetadata(historyId, { title, artist });
+      const updated = await apiClient.updateMetadata(historyId, { title, artist, releaseYear });
       upsertHistoryItem(updated);
     } finally {
       setIsMutating(false);
@@ -322,7 +327,7 @@ export function WorkspaceShell({
 
           <main className="flex-1 px-5 py-8 sm:px-10 sm:py-12">
             {isTranslating ? (
-              <ReadingSkeleton label="Mengenali judul lagu, menerjemahkan baris demi baris, dan merangkum maknanya..." />
+              <TranslationProgressState />
             ) : isLoadingDetail ? (
               <ReadingSkeleton label="Membuka terjemahan dari arsip riwayat..." />
             ) : mode === "read" && activeTranslation ? (

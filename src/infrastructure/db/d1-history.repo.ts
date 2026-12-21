@@ -85,6 +85,7 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
       idempotencyKey: input.idempotencyKey,
       customTitle: null,
       customArtist: null,
+      customReleaseYear: null,
       createdAt: input.now,
       updatedAt: input.now,
       deletedAt: null,
@@ -133,8 +134,10 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
         translationId: userHistories.translationId,
         customTitle: userHistories.customTitle,
         customArtist: userHistories.customArtist,
+        customReleaseYear: userHistories.customReleaseYear,
         detectedTitle: translationCatalog.detectedTitle,
         detectedArtist: translationCatalog.detectedArtist,
+        detectedReleaseYear: translationCatalog.detectedReleaseYear,
         detectionConfidence: translationCatalog.detectionConfidence,
         songMeaningJson: translationCatalog.songMeaningJson,
         translatedLinesJson: translationCatalog.translatedLinesJson,
@@ -151,7 +154,9 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
     const sliced = hasMore ? rows.slice(0, params.limit) : rows;
 
     const items: UserHistorySummary[] = sliced.map((row) => {
-      const isCustomized = Boolean(row.customTitle || row.customArtist);
+      const isCustomized = Boolean(
+        row.customTitle || row.customArtist || row.customReleaseYear !== null,
+      );
       const meaning = parseSongMeaningJson(row.songMeaningJson);
       const lines = parseTranslatedLinesJson(row.translatedLinesJson);
       const confidence: EffectiveConfidence = isCustomized
@@ -163,6 +168,7 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
         translationId: row.translationId,
         title: row.customTitle ?? row.detectedTitle,
         artist: row.customArtist ?? row.detectedArtist,
+        releaseYear: row.customReleaseYear ?? row.detectedReleaseYear ?? null,
         confidence,
         isCustomized,
         emotionalTone: meaning.emotionalTone,
@@ -204,6 +210,7 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
     readonly userId: string;
     readonly customTitle: string;
     readonly customArtist: string;
+    readonly customReleaseYear: number | null;
     readonly now: Date;
   }): Promise<UserHistoryDetail | null> {
     const existing = await this.findByIdForUser(params.historyId, params.userId);
@@ -214,6 +221,7 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
       .set({
         customTitle: params.customTitle,
         customArtist: params.customArtist,
+        customReleaseYear: params.customReleaseYear,
         updatedAt: params.now,
       })
       .where(
@@ -256,7 +264,11 @@ export class D1UserHistoryRepository implements UserHistoryRepository {
 function mapJoinedToDetail(row: JoinedHistoryRow, fromCache: boolean): UserHistoryDetail {
   const translatedLines = parseTranslatedLinesJson(row.catalog.translatedLinesJson);
   const songMeaning = parseSongMeaningJson(row.catalog.songMeaningJson);
-  const isCustomized = Boolean(row.history.customTitle || row.history.customArtist);
+  const isCustomized = Boolean(
+    row.history.customTitle ||
+      row.history.customArtist ||
+      row.history.customReleaseYear !== null,
+  );
   const confidence: EffectiveConfidence = isCustomized
     ? "manual"
     : parseConfidence(row.catalog.detectionConfidence);
@@ -266,10 +278,13 @@ function mapJoinedToDetail(row: JoinedHistoryRow, fromCache: boolean): UserHisto
     translationId: row.catalog.id,
     title: row.history.customTitle ?? row.catalog.detectedTitle,
     artist: row.history.customArtist ?? row.catalog.detectedArtist,
+    releaseYear: row.history.customReleaseYear ?? row.catalog.detectedReleaseYear ?? null,
     detectedTitle: row.catalog.detectedTitle,
     detectedArtist: row.catalog.detectedArtist,
+    detectedReleaseYear: row.catalog.detectedReleaseYear ?? null,
     customTitle: row.history.customTitle,
     customArtist: row.history.customArtist,
+    customReleaseYear: row.history.customReleaseYear ?? null,
     confidence,
     isCustomized,
     emotionalTone: songMeaning.emotionalTone,

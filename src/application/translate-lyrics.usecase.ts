@@ -1,4 +1,5 @@
 import {
+  sanitizeReleaseYear,
   UNKNOWN_ARTIST,
   UNKNOWN_TITLE,
   type CanonicalTranslation,
@@ -125,6 +126,7 @@ export class TranslateLyricsUseCase {
       isCanonical: existingCanonical === null,
       detectedTitle: aiResult.detectedTitle.trim() || UNKNOWN_TITLE,
       detectedArtist: aiResult.detectedArtist.trim() || UNKNOWN_ARTIST,
+      detectedReleaseYear: sanitizeReleaseYear(aiResult.detectedReleaseYear),
       detectionConfidence: aiResult.detectionConfidence,
       rawLyrics: normalized.normalizedText,
       translatedLines: alignedLines,

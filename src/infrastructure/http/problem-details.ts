@@ -138,6 +138,7 @@ export interface HistorySummaryDto {
   readonly translationId: string;
   readonly title: string;
   readonly artist: string;
+  readonly releaseYear: number | null;
   readonly confidence: UserHistorySummary["confidence"];
   readonly isCustomized: boolean;
   readonly emotionalTone: string;
@@ -149,8 +150,10 @@ export interface HistorySummaryDto {
 export interface HistoryDetailDto extends HistorySummaryDto {
   readonly detectedTitle: string;
   readonly detectedArtist: string;
+  readonly detectedReleaseYear: number | null;
   readonly customTitle: string | null;
   readonly customArtist: string | null;
+  readonly customReleaseYear: number | null;
   readonly translatedLines: UserHistoryDetail["translatedLines"];
   readonly songMeaning: UserHistoryDetail["songMeaning"];
   readonly sourceLang: string;
@@ -165,6 +168,7 @@ export function toHistorySummaryDto(summary: UserHistorySummary): HistorySummary
     translationId: summary.translationId,
     title: summary.title,
     artist: summary.artist,
+    releaseYear: summary.releaseYear,
     confidence: summary.confidence,
     isCustomized: summary.isCustomized,
     emotionalTone: summary.emotionalTone,
@@ -179,8 +183,10 @@ export function toHistoryDetailDto(detail: UserHistoryDetail): HistoryDetailDto 
     ...toHistorySummaryDto(detail),
     detectedTitle: detail.detectedTitle,
     detectedArtist: detail.detectedArtist,
+    detectedReleaseYear: detail.detectedReleaseYear,
     customTitle: detail.customTitle,
     customArtist: detail.customArtist,
+    customReleaseYear: detail.customReleaseYear,
     translatedLines: detail.translatedLines,
     songMeaning: detail.songMeaning,
     sourceLang: detail.sourceLang,

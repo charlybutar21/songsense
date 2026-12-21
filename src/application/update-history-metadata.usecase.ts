@@ -1,4 +1,4 @@
-import type { UserHistoryDetail } from "@/src/domain/entities/translation";
+import { sanitizeReleaseYear, type UserHistoryDetail } from "@/src/domain/entities/translation";
 import { NotFoundError, ValidationError } from "@/src/domain/errors/domain-error";
 import type { ClockPort, UserHistoryRepository } from "@/src/domain/ports";
 
@@ -15,6 +15,7 @@ export class UpdateHistoryMetadataUseCase {
     readonly historyId: string;
     readonly title: string;
     readonly artist: string;
+    readonly releaseYear?: number | null;
   }): Promise<UserHistoryDetail> {
     const customTitle = params.title.trim();
     const customArtist = params.artist.trim();
@@ -27,8 +28,18 @@ export class UpdateHistoryMetadataUseCase {
       fieldErrors.artist = `Nama penyanyi wajib diisi (1-${MAX_METADATA_LENGTH} karakter).`;
     }
 
+    let customReleaseYear: number | null = null;
+    if (params.releaseYear !== undefined && params.releaseYear !== null) {
+      const sanitized = sanitizeReleaseYear(params.releaseYear);
+      if (sanitized === null) {
+        fieldErrors.releaseYear = "Tahun rilis harus berupa 4 digit angka yang valid (1900 ke atas).";
+      } else {
+        customReleaseYear = sanitized;
+      }
+    }
+
     if (Object.keys(fieldErrors).length > 0) {
-      throw new ValidationError("Data judul atau penyanyi tidak valid.", fieldErrors);
+      throw new ValidationError("Data judul, penyanyi, atau tahun rilis tidak valid.", fieldErrors);
     }
 
     const updated = await this.historyRepo.updateMetadataForUser({
@@ -36,6 +47,7 @@ export class UpdateHistoryMetadataUseCase {
       userId: params.userId,
       customTitle,
       customArtist,
+      customReleaseYear,
       now: this.clock.now(),
     });
 

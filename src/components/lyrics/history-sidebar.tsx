@@ -181,7 +181,10 @@ export function HistorySidebar({
                         {item.title}
                       </p>
                       <div className="mt-0.5 flex items-center justify-between gap-2">
-                        <span className="truncate text-xs text-[var(--muted)]">{item.artist}</span>
+                        <span className="truncate text-xs text-[var(--muted)]">
+                          {item.artist}
+                          {item.releaseYear ? ` · ${item.releaseYear}` : ""}
+                        </span>
                         <span className="font-mono-meta shrink-0 text-[0.62rem] text-[var(--muted)]">
                           {formatShortDate(item.updatedAt)}
                         </span>

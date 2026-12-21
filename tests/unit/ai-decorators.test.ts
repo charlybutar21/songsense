@@ -8,6 +8,7 @@ import { FallbackTranslatorDecorator } from "@/src/infrastructure/ai/fallback-tr
 const SAMPLE_RESULT: AiTranslationResult = {
   detectedTitle: "Fix You",
   detectedArtist: "Coldplay",
+  detectedReleaseYear: 2005,
   detectionConfidence: "high",
   lines: [
     { lineNo: 1, translation: "Saat kau berusaha sebaik mungkin namun gagal" },

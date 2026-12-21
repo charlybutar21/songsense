@@ -26,6 +26,7 @@ function createInMemoryRepos() {
       idempotencyKey: string | null;
       customTitle: string | null;
       customArtist: string | null;
+      customReleaseYear: number | null;
       createdAt: Date;
       updatedAt: Date;
       deletedAt: Date | null;
@@ -35,16 +36,21 @@ function createInMemoryRepos() {
   const toDetail = (hId: string): UserHistoryDetail => {
     const h = histories.get(hId)!;
     const c = catalog.get(h.translationId)!;
-    const isCustomized = Boolean(h.customTitle || h.customArtist);
+    const isCustomized = Boolean(
+      h.customTitle || h.customArtist || h.customReleaseYear !== null,
+    );
     return {
       id: h.id,
       translationId: c.id,
       title: h.customTitle ?? c.detectedTitle,
       artist: h.customArtist ?? c.detectedArtist,
+      releaseYear: h.customReleaseYear ?? c.detectedReleaseYear,
       detectedTitle: c.detectedTitle,
       detectedArtist: c.detectedArtist,
+      detectedReleaseYear: c.detectedReleaseYear,
       customTitle: h.customTitle,
       customArtist: h.customArtist,
+      customReleaseYear: h.customReleaseYear,
       confidence: isCustomized ? "manual" : c.detectionConfidence,
       isCustomized,
       emotionalTone: c.songMeaning.emotionalTone,
@@ -106,6 +112,7 @@ function createInMemoryRepos() {
         idempotencyKey: input.idempotencyKey,
         customTitle: null,
         customArtist: null,
+        customReleaseYear: null,
         createdAt: input.now,
         updatedAt: input.now,
         deletedAt: null,
@@ -120,11 +127,12 @@ function createInMemoryRepos() {
       if (!h || h.userId !== userId || h.deletedAt) return null;
       return toDetail(h.id);
     },
-    async updateMetadataForUser({ historyId, userId, customTitle, customArtist, now }) {
+    async updateMetadataForUser({ historyId, userId, customTitle, customArtist, customReleaseYear, now }) {
       const h = histories.get(historyId);
       if (!h || h.userId !== userId || h.deletedAt) return null;
       h.customTitle = customTitle;
       h.customArtist = customArtist;
+      h.customReleaseYear = customReleaseYear;
       h.updatedAt = now;
       return toDetail(h.id);
     },
@@ -147,6 +155,7 @@ describe("Multi-user lyric translation & history use cases", () => {
       translate: vi.fn().mockResolvedValue({
         detectedTitle: "Yellow",
         detectedArtist: "Coldplay",
+        detectedReleaseYear: 2000,
         detectionConfidence: "high",
         lines: [
           { lineNo: 1, translation: "Lihatlah bintang-bintang" },

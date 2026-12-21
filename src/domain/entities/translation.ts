@@ -32,6 +32,7 @@ export interface CanonicalTranslation {
   readonly isCanonical: boolean;
   readonly detectedTitle: string;
   readonly detectedArtist: string;
+  readonly detectedReleaseYear: number | null;
   readonly detectionConfidence: DetectionConfidence;
   readonly rawLyrics: string;
   readonly translatedLines: readonly TranslatedLyricLine[];
@@ -45,6 +46,7 @@ export interface UserHistorySummary {
   readonly translationId: string;
   readonly title: string;
   readonly artist: string;
+  readonly releaseYear: number | null;
   readonly confidence: EffectiveConfidence;
   readonly isCustomized: boolean;
   readonly emotionalTone: string;
@@ -56,8 +58,10 @@ export interface UserHistorySummary {
 export interface UserHistoryDetail extends UserHistorySummary {
   readonly detectedTitle: string;
   readonly detectedArtist: string;
+  readonly detectedReleaseYear: number | null;
   readonly customTitle: string | null;
   readonly customArtist: string | null;
+  readonly customReleaseYear: number | null;
   readonly translatedLines: readonly TranslatedLyricLine[];
   readonly songMeaning: SongMeaning;
   readonly sourceLang: string;
@@ -69,14 +73,22 @@ export interface UserHistoryDetail extends UserHistorySummary {
 export const UNKNOWN_TITLE = "Judul Tidak Diketahui";
 export const UNKNOWN_ARTIST = "Penyanyi Tidak Diketahui";
 
+export function sanitizeReleaseYear(year: number | null | undefined): number | null {
+  if (typeof year !== "number" || !Number.isInteger(year)) return null;
+  const maxYear = new Date().getUTCFullYear() + 1;
+  if (year < 1900 || year > maxYear) return null;
+  return year;
+}
+
 /**
  * Formats a translated lyric item into the clean interlinear plain-text reading format.
  */
 export function formatTranslationAsPlainText(detail: Pick<
   UserHistoryDetail,
-  "title" | "artist" | "translatedLines" | "songMeaning"
+  "title" | "artist" | "releaseYear" | "translatedLines" | "songMeaning"
 >): string {
-  const blocks: string[] = [`${detail.title} - ${detail.artist}`, ""];
+  const yearSuffix = detail.releaseYear ? ` (${detail.releaseYear})` : "";
+  const blocks: string[] = [`${detail.title} - ${detail.artist}${yearSuffix}`, ""];
 
   for (const line of detail.translatedLines) {
     if (line.kind === "empty") {

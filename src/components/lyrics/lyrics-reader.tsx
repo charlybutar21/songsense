@@ -11,7 +11,12 @@ import type { HistoryDetailDto } from "@/src/infrastructure/http/problem-details
 interface LyricsReaderProps {
   readonly item: HistoryDetailDto;
   readonly isMutating: boolean;
-  readonly onUpdateMetadata: (historyId: string, title: string, artist: string) => Promise<void>;
+  readonly onUpdateMetadata: (
+    historyId: string,
+    title: string,
+    artist: string,
+    releaseYear: number | null,
+  ) => Promise<void>;
   readonly onRetranslate: (item: HistoryDetailDto) => Promise<void>;
   readonly onDelete: (historyId: string) => Promise<void>;
   readonly onNewTranslation: () => void;
@@ -37,15 +42,17 @@ export function LyricsReader({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [draftTitle, setDraftTitle] = useState(item.title);
   const [draftArtist, setDraftArtist] = useState(item.artist);
+  const [draftYear, setDraftYear] = useState(item.releaseYear ? String(item.releaseYear) : "");
   const [editError, setEditError] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftTitle(item.title);
     setDraftArtist(item.artist);
+    setDraftYear(item.releaseYear ? String(item.releaseYear) : "");
     setEditing(false);
     setConfirmingDelete(false);
     setEditError(null);
-  }, [item.id, item.title, item.artist]);
+  }, [item.id, item.title, item.artist, item.releaseYear]);
 
   async function handleCopy() {
     const plainText = formatTranslationAsPlainText(item);
@@ -66,8 +73,18 @@ export function LyricsReader({
       return;
     }
 
+    let parsedYear: number | null = null;
+    if (draftYear.trim().length > 0) {
+      const candidate = Number.parseInt(draftYear.trim(), 10);
+      if (!/^\d{4}$/.test(draftYear.trim()) || candidate < 1900 || candidate > new Date().getFullYear() + 1) {
+        setEditError("Tahun rilis harus berupa 4 digit angka yang valid (mis. 2000).");
+        return;
+      }
+      parsedYear = candidate;
+    }
+
     try {
-      await onUpdateMetadata(item.id, draftTitle.trim(), draftArtist.trim());
+      await onUpdateMetadata(item.id, draftTitle.trim(), draftArtist.trim(), parsedYear);
       setEditing(false);
     } catch (error) {
       setEditError(error instanceof Error ? error.message : "Gagal menyimpan perubahan.");
@@ -152,6 +169,12 @@ export function LyricsReader({
             <span className="inline-block h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
             {CONFIDENCE_LABEL[item.confidence]}
           </span>
+          {item.releaseYear ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>Rilis {item.releaseYear}</span>
+            </>
+          ) : null}
           <span aria-hidden="true">·</span>
           <span>{item.lineCount} baris lirik</span>
           {item.fromCache ? (
@@ -169,7 +192,7 @@ export function LyricsReader({
                 {editError}
               </p>
             ) : null}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-[1fr_1fr_7.5rem]">
               <div>
                 <label
                   htmlFor="edit-song-title"
@@ -200,6 +223,24 @@ export function LyricsReader({
                   className="mt-1.5 min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)]"
                 />
               </div>
+              <div>
+                <label
+                  htmlFor="edit-song-year"
+                  className="font-mono-meta block text-[0.68rem] tracking-[0.04em] text-[var(--muted)] uppercase"
+                >
+                  Tahun
+                </label>
+                <input
+                  id="edit-song-year"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="2000"
+                  value={draftYear}
+                  onChange={(e) => setDraftYear(e.target.value.replace(/[^\d]/g, ""))}
+                  className="mt-1.5 min-h-11 w-full rounded border border-[var(--line-strong)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] placeholder:text-[var(--muted)]"
+                />
+              </div>
             </div>
             <div className="flex items-center gap-3">
               <button type="submit" disabled={isMutating} className="pill-primary min-h-10 py-2">
@@ -211,6 +252,7 @@ export function LyricsReader({
                   setEditing(false);
                   setDraftTitle(item.title);
                   setDraftArtist(item.artist);
+                  setDraftYear(item.releaseYear ? String(item.releaseYear) : "");
                   setEditError(null);
                 }}
                 className="inline-flex min-h-10 items-center gap-1 px-2 text-sm text-[var(--muted)] hover:text-[var(--ink)]"
@@ -225,14 +267,19 @@ export function LyricsReader({
             <h1 className="font-editorial m-0 text-[clamp(2.2rem,4vw,3.3rem)] leading-[1.02] font-normal tracking-[-0.04em] text-[var(--ink)]">
               {item.title}
               <span className="sr-only"> - </span>
-              <em className="mt-[0.08em] ml-[0.35em] block text-[var(--accent)] italic">
-                {item.artist}
-              </em>
+              <span className="mt-[0.08em] ml-[0.35em] flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <em className="text-[var(--accent)] italic">{item.artist}</em>
+                {item.releaseYear ? (
+                  <span className="font-mono-meta rounded border border-[var(--line-strong)] bg-[var(--paper-elevated)] px-2 py-0.5 text-[0.78rem] font-normal tracking-[0.04em] text-[var(--muted)] not-italic">
+                    {item.releaseYear}
+                  </span>
+                ) : null}
+              </span>
             </h1>
 
             <button
               type="button"
-              aria-label="Edit judul dan penyanyi"
+              aria-label="Edit judul, penyanyi, dan tahun rilis"
               onClick={() => setEditing(true)}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--line)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
             >

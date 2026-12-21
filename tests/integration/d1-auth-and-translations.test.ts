@@ -30,15 +30,27 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
     disposeProxy = proxy.dispose;
     d1 = proxy.env.DB;
 
-    const migrationPath = path.resolve(import.meta.dirname, "../../migrations/0001_init.sql");
-    const migrationSql = await fs.readFile(migrationPath, "utf8");
-    const statements = migrationSql
-      .split(";")
-      .map((stmt) => stmt.trim())
-      .filter((stmt) => stmt.length > 0 && !stmt.startsWith("--"));
+    const migrationsDir = path.resolve(import.meta.dirname, "../../migrations");
+    const migrationFiles = (await fs.readdir(migrationsDir))
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
 
-    for (const stmt of statements) {
-      await d1.prepare(stmt).run();
+    for (const file of migrationFiles) {
+      const migrationSql = await fs.readFile(path.join(migrationsDir, file), "utf8");
+      const statements = migrationSql
+        .split(";")
+        .map((stmt) =>
+          stmt
+            .split("\n")
+            .filter((line) => !line.trim().startsWith("--"))
+            .join("\n")
+            .trim(),
+        )
+        .filter((stmt) => stmt.length > 0);
+
+      for (const stmt of statements) {
+        await d1.prepare(stmt).run();
+      }
     }
   }, 30_000);
 
@@ -56,6 +68,7 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
       translate: vi.fn().mockResolvedValue({
         detectedTitle: "Fix You",
         detectedArtist: "Coldplay",
+        detectedReleaseYear: 2005,
         detectionConfidence: "high",
         lines: [
           { lineNo: 1, translation: "Cahaya akan menuntunmu pulang" },
@@ -157,6 +170,7 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
     expect(resultA.created).toBe(true);
     expect(resultA.item.fromCache).toBe(false);
     expect(resultA.item.title).toBe("Fix You");
+    expect(resultA.item.releaseYear).toBe(2005);
     expect(stubTranslator.translate).toHaveBeenCalledTimes(1);
 
     // 5. User B submits identical lyrics -> shared D1 catalog hit (0 extra AI calls!)
@@ -204,8 +218,10 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
       historyId: resultA.item.id,
       title: "Fix You (Live)",
       artist: "Coldplay",
+      releaseYear: 2006,
     });
     expect(editedA.title).toBe("Fix You (Live)");
+    expect(editedA.releaseYear).toBe(2006);
     expect(editedA.confidence).toBe("manual");
 
     const fetchedB = await container.getUserHistoryItem.execute({
@@ -213,6 +229,7 @@ describe("Cloudflare D1 integration: Better Auth + multi-user catalog & history 
       historyId: resultB.item.id,
     });
     expect(fetchedB.title).toBe("Fix You");
+    expect(fetchedB.releaseYear).toBe(2005);
     expect(fetchedB.confidence).toBe("high");
 
     // 9. Soft delete hides row from active queries while preserving record in D1

@@ -43,6 +43,7 @@ function toSummary(detail: HistoryDetailDto): HistorySummaryDto {
     translationId: detail.translationId,
     title: detail.title,
     artist: detail.artist,
+    releaseYear: detail.releaseYear,
     confidence: detail.confidence,
     isCustomized: detail.isCustomized,
     emotionalTone: detail.emotionalTone,

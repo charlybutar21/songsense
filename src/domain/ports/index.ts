@@ -18,6 +18,7 @@ export interface AiTranslationRequest {
 export interface AiTranslationResult {
   readonly detectedTitle: string;
   readonly detectedArtist: string;
+  readonly detectedReleaseYear: number | null;
   readonly detectionConfidence: DetectionConfidence;
   readonly lines: readonly IndexedTranslationEntry[];
   readonly songMeaning: SongMeaning;
@@ -69,6 +70,7 @@ export interface UserHistoryRepository {
     readonly userId: string;
     readonly customTitle: string;
     readonly customArtist: string;
+    readonly customReleaseYear: number | null;
     readonly now: Date;
   }): Promise<UserHistoryDetail | null>;
   softDeleteForUser(params: {
