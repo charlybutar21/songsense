@@ -119,6 +119,28 @@ describe("GeminiSpeechInterpreterAdapter", () => {
     expect(result.romanization).toBe("Fēicháng gǎnxiè");
   });
 
+  it("maps Gemini HTTP 400 API_KEY_INVALID to a clear non-retryable auth error without retrying", async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            message: "API key not valid. Please pass a valid API key.",
+            details: [{ reason: "API_KEY_INVALID" }],
+          },
+        }),
+        { status: 400 },
+      ),
+    );
+
+    const adapter = new GeminiSpeechInterpreterAdapter("bad-key", "gemini-2.5-flash-lite", mockFetch);
+    await expect(adapter.interpret(SAMPLE_REQUEST)).rejects.toMatchObject({
+      code: "AI_AUTH_ERROR",
+      retryable: false,
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("returns isSpeech=false when Gemini reports silence or background noise", async () => {
     const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(

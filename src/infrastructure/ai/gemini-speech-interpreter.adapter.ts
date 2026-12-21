@@ -60,10 +60,10 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
       thinkingConfig,
     );
 
-    // If a model alias rejects thinkingConfig with HTTP 400, retry once without thinkingConfig.
+    // If a model rejects thinkingConfig with HTTP 400 (and not an invalid API key), retry once without it.
     if (response.status === 400 && thinkingConfig) {
       const errorPreview = await response.clone().text().catch(() => "");
-      if (/thinking/i.test(errorPreview)) {
+      if (!isInvalidApiKeyText(errorPreview)) {
         response = await this.sendGenerateContentRequest(
           endpoint,
           systemInstruction,
@@ -75,7 +75,7 @@ export class GeminiSpeechInterpreterAdapter implements SpeechInterpreterPort {
     }
 
     if (!response.ok) {
-      await throwMappedAudioError(response);
+      await throwMappedAudioError(response, this.modelName);
     }
 
     const body = (await response.json()) as {
@@ -277,8 +277,33 @@ function normalizeDetectedLang(raw: string): string {
   return lowered || "unknown";
 }
 
-async function throwMappedAudioError(response: Response): Promise<never> {
+function isInvalidApiKeyText(raw: string): boolean {
+  return /api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(raw);
+}
+
+async function extractUpstreamErrorMessage(response: Response): Promise<string> {
+  try {
+    const raw = await response.text();
+    if (!raw) return "";
+    try {
+      const parsed = JSON.parse(raw) as {
+        error?: { message?: string; status?: string; details?: Array<{ reason?: string }> };
+      };
+      const reason = parsed.error?.details?.find((d) => d.reason)?.reason;
+      const msg = parsed.error?.message?.trim() ?? "";
+      return [reason, msg].filter(Boolean).join(": ").slice(0, 200);
+    } catch {
+      return raw.trim().slice(0, 200);
+    }
+  } catch {
+    return "";
+  }
+}
+
+async function throwMappedAudioError(response: Response, modelName: string): Promise<never> {
   const status = response.status;
+  const upstreamMessage = await extractUpstreamErrorMessage(response);
+
   if (status === 429) {
     throw new AiProviderError(
       "Kuota gratis Gemini API sedang padat. Sistem akan mencoba kembali sebentar lagi.",
@@ -292,16 +317,16 @@ async function throwMappedAudioError(response: Response): Promise<never> {
   }
 
   if (status === 404) {
-    throw new AiProviderError("Model Gemini audio tidak tersedia untuk API key ini.", {
+    throw new AiProviderError(`Model Gemini audio (${modelName}) tidak tersedia untuk API key ini.`, {
       status: 404,
       code: "AI_MODEL_NOT_FOUND",
       retryable: true,
     });
   }
 
-  if (status === 401 || status === 403) {
+  if (status === 401 || status === 403 || isInvalidApiKeyText(upstreamMessage)) {
     throw new AiProviderError(
-      "Kredensial Gemini API tidak valid atau tidak memiliki izin akses.",
+      "GEMINI_API_KEY tidak valid atau belum memiliki izin. Pastikan Anda memakai API key dari Google AI Studio (aistudio.google.com/apikey) yang diawali 'AIza...'.",
       {
         status: 502,
         code: "AI_AUTH_ERROR",
@@ -318,10 +343,14 @@ async function throwMappedAudioError(response: Response): Promise<never> {
     });
   }
 
-  throw new AiProviderError(`Layanan interpretasi audio menolak permintaan (HTTP ${status}).`, {
+  const safeDetail = upstreamMessage
+    ? `Layanan interpretasi audio (${modelName}) menolak permintaan (HTTP ${status}): ${upstreamMessage}`
+    : `Layanan interpretasi audio (${modelName}) menolak permintaan (HTTP ${status}).`;
+
+  throw new AiProviderError(safeDetail, {
     status: 502,
     code: "AI_BAD_REQUEST",
-    retryable: false,
+    retryable: status === 400,
   });
 }
 

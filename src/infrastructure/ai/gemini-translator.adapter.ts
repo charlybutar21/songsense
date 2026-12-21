@@ -191,6 +191,21 @@ export class GeminiTranslatorAdapter implements LyricTranslatorPort {
 
 async function throwMappedHttpError(response: Response): Promise<never> {
   const status = response.status;
+  let upstreamMessage = "";
+  try {
+    const raw = await response.text();
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as { error?: { message?: string } };
+        upstreamMessage = (parsed.error?.message ?? raw).trim().slice(0, 200);
+      } catch {
+        upstreamMessage = raw.trim().slice(0, 200);
+      }
+    }
+  } catch {
+    // ignore body read error
+  }
+
   if (status === 429) {
     throw new AiProviderError(
       "Kuota gratis Gemini API sedang padat. Tunggu beberapa detik lalu coba lagi.",
@@ -214,9 +229,13 @@ async function throwMappedHttpError(response: Response): Promise<never> {
     );
   }
 
-  if (status === 401 || status === 403) {
+  if (
+    status === 401 ||
+    status === 403 ||
+    /api[_ ]?key[_ ]?not[_ ]?valid|api_key_invalid|invalid api key/i.test(upstreamMessage)
+  ) {
     throw new AiProviderError(
-      "Kredensial Gemini API tidak valid atau tidak memiliki izin akses.",
+      "GEMINI_API_KEY tidak valid atau belum memiliki izin. Pastikan Anda memakai API key dari Google AI Studio (aistudio.google.com/apikey) yang diawali 'AIza...'.",
       {
         status: 502,
         code: "AI_AUTH_ERROR",
@@ -233,7 +252,11 @@ async function throwMappedHttpError(response: Response): Promise<never> {
     });
   }
 
-  throw new AiProviderError(`Layanan terjemahan menolak permintaan (HTTP ${status}).`, {
+  const safeDetail = upstreamMessage
+    ? `Layanan terjemahan menolak permintaan (HTTP ${status}): ${upstreamMessage}`
+    : `Layanan terjemahan menolak permintaan (HTTP ${status}).`;
+
+  throw new AiProviderError(safeDetail, {
     status: 502,
     code: "AI_BAD_REQUEST",
     retryable: false,
