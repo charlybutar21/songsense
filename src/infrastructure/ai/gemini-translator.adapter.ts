@@ -200,6 +200,17 @@ async function throwMappedHttpError(response: Response): Promise<never> {
     );
   }
 
+  if (status === 404) {
+    throw new AiProviderError(
+      "Model Gemini yang dipilih tidak tersedia untuk API key ini.",
+      {
+        status: 404,
+        code: "AI_MODEL_NOT_FOUND",
+        retryable: true,
+      },
+    );
+  }
+
   if (status === 401 || status === 403) {
     throw new AiProviderError(
       "Kredensial Gemini API tidak valid atau tidak memiliki izin akses.",

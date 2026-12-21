@@ -6,6 +6,7 @@ import { TranslateLyricsUseCase } from "@/src/application/translate-lyrics.useca
 import { UpdateHistoryMetadataUseCase } from "@/src/application/update-history-metadata.usecase";
 import type { ClockPort, IdGeneratorPort, LyricTranslatorPort } from "@/src/domain/ports";
 import { AlignmentGuardDecorator } from "@/src/infrastructure/ai/alignment-guard.decorator";
+import { AutoDiscoverGeminiFallbackDecorator } from "@/src/infrastructure/ai/auto-discover-gemini.decorator";
 import { FallbackTranslatorDecorator } from "@/src/infrastructure/ai/fallback-translator.decorator";
 import { GeminiTranslatorAdapter } from "@/src/infrastructure/ai/gemini-translator.adapter";
 import { createAuth, type AppAuth } from "@/src/infrastructure/auth/better-auth.factory";
@@ -17,8 +18,8 @@ import { dbSchema } from "@/src/infrastructure/db/schema";
 import { LrclibLookupAdapter } from "@/src/infrastructure/lookup/lrclib-lookup.adapter";
 import type { AppRuntimeEnv } from "@/src/infrastructure/runtime-env";
 
-const DEFAULT_PRIMARY_MODEL = "gemini-2.5-flash";
-const DEFAULT_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const DEFAULT_PRIMARY_MODEL = "gemini-flash-latest";
+const DEFAULT_FALLBACK_MODEL = "gemini-flash-lite-latest";
 
 export interface AppContainer {
   readonly auth: AppAuth;
@@ -66,9 +67,13 @@ export function createAppContainer(
   const translator: LyricTranslatorPort =
     overrides?.translator ??
     new AlignmentGuardDecorator(
-      new FallbackTranslatorDecorator(
-        new GeminiTranslatorAdapter(apiKey, primaryModel),
-        new GeminiTranslatorAdapter(apiKey, fallbackModel),
+      new AutoDiscoverGeminiFallbackDecorator(
+        new FallbackTranslatorDecorator(
+          new GeminiTranslatorAdapter(apiKey, primaryModel),
+          new GeminiTranslatorAdapter(apiKey, fallbackModel),
+        ),
+        apiKey,
+        [primaryModel, fallbackModel],
       ),
       2,
     );
