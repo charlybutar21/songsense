@@ -1,0 +1,10 @@
+# Salin file ini menjadi .dev.vars untuk development lokal (JANGAN commit .dev.vars ke git)
+# Dapatkan API key gratis di https://aistudio.google.com/apikey
+GEMINI_API_KEY="your-gemini-api-key-here"
+
+# Secret acak minimal 32 karakter untuk signing cookie Better Auth
+# Contoh generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+BETTER_AUTH_SECRET="replace-with-random-32-plus-character-secret-for-local-dev"
+
+# URL aplikasi (lokal: http://localhost:5173, production: https://songsense.charlymicolas21.workers.dev)
+BETTER_AUTH_URL="http://localhost:5173"

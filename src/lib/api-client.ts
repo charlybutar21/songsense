@@ -1,0 +1,189 @@
+import type {
+  HistoryDetailDto,
+  HistorySummaryDto,
+  ProblemDetailsBody,
+} from "@/src/infrastructure/http/problem-details";
+
+export class ApiClientError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+  public readonly title: string;
+  public readonly retryable: boolean;
+  public readonly fieldErrors?: Readonly<Record<string, string>>;
+
+  constructor(problem: {
+    status: number;
+    code: string;
+    title: string;
+    detail: string;
+    retryable?: boolean;
+    fieldErrors?: Readonly<Record<string, string>>;
+  }) {
+    super(problem.detail);
+    this.name = "ApiClientError";
+    this.status = problem.status;
+    this.code = problem.code;
+    this.title = problem.title;
+    this.retryable = problem.retryable ?? false;
+    this.fieldErrors = problem.fieldErrors;
+  }
+}
+
+async function parseErrorResponse(response: Response): Promise<never> {
+  let payload: Partial<ProblemDetailsBody> & { message?: string } = {};
+  try {
+    payload = (await response.json()) as Partial<ProblemDetailsBody> & { message?: string };
+  } catch {
+    // Non-JSON upstream error fallback
+  }
+
+  throw new ApiClientError({
+    status: response.status,
+    code: payload.code ?? `HTTP_${response.status}`,
+    title: payload.title ?? "Permintaan gagal",
+    detail:
+      payload.detail ??
+      payload.message ??
+      "Terjadi kendala saat menghubungi server. Silakan coba lagi.",
+    retryable: payload.retryable ?? response.status >= 500,
+    fieldErrors: payload.fieldErrors,
+  });
+}
+
+export const apiClient = {
+  async signUp(input: { name: string; email: string; password: string }): Promise<void> {
+    const response = await fetch("/api/auth/sign-up/email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+  },
+
+  async signIn(input: { email: string; password: string }): Promise<void> {
+    const response = await fetch("/api/auth/sign-in/email", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+  },
+
+  async signOut(): Promise<void> {
+    const response = await fetch("/api/auth/sign-out", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+  },
+
+  async listHistory(params?: {
+    query?: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<{ items: HistorySummaryDto[]; nextCursor: string | null }> {
+    const search = new URLSearchParams();
+    if (params?.query) search.set("q", params.query);
+    if (params?.cursor) search.set("cursor", params.cursor);
+    if (params?.limit) search.set("limit", String(params.limit));
+
+    const qs = search.toString();
+    const response = await fetch(`/api/v1/translations${qs ? `?${qs}` : ""}`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    return (await response.json()) as {
+      items: HistorySummaryDto[];
+      nextCursor: string | null;
+    };
+  },
+
+  async getHistoryDetail(historyId: string): Promise<HistoryDetailDto> {
+    const response = await fetch(`/api/v1/translations/${encodeURIComponent(historyId)}`, {
+      method: "GET",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: HistoryDetailDto };
+    return body.data;
+  },
+
+  async translateLyrics(input: {
+    rawLyrics: string;
+    forceRetranslate?: boolean;
+    idempotencyKey?: string;
+  }): Promise<HistoryDetailDto> {
+    const key = input.idempotencyKey ?? crypto.randomUUID();
+    const response = await fetch("/api/v1/translations", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": key,
+      },
+      body: JSON.stringify({
+        rawLyrics: input.rawLyrics,
+        forceRetranslate: input.forceRetranslate ?? false,
+      }),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: HistoryDetailDto };
+    return body.data;
+  },
+
+  async updateMetadata(
+    historyId: string,
+    input: { title: string; artist: string },
+  ): Promise<HistoryDetailDto> {
+    const response = await fetch(`/api/v1/translations/${encodeURIComponent(historyId)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+
+    const body = (await response.json()) as { data: HistoryDetailDto };
+    return body.data;
+  },
+
+  async deleteHistory(historyId: string): Promise<void> {
+    const response = await fetch(`/api/v1/translations/${encodeURIComponent(historyId)}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+
+    if (!response.ok) {
+      await parseErrorResponse(response);
+    }
+  },
+};

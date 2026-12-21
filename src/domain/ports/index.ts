@@ -1,0 +1,106 @@
+import type {
+  CanonicalTranslation,
+  DetectionConfidence,
+  SongLookupCandidate,
+  SongMeaning,
+  UserHistoryDetail,
+  UserHistorySummary,
+} from "@/src/domain/entities/translation";
+import type { IndexedTranslationEntry } from "@/src/domain/services/line-alignment.service";
+import type { NormalizedLyrics } from "@/src/domain/value-objects/normalized-lyrics";
+
+export interface AiTranslationRequest {
+  readonly lyrics: NormalizedLyrics;
+  readonly targetLang: string;
+  readonly lookupCandidates: readonly SongLookupCandidate[];
+}
+
+export interface AiTranslationResult {
+  readonly detectedTitle: string;
+  readonly detectedArtist: string;
+  readonly detectionConfidence: DetectionConfidence;
+  readonly lines: readonly IndexedTranslationEntry[];
+  readonly songMeaning: SongMeaning;
+  readonly modelUsed: string;
+}
+
+export interface LyricTranslatorPort {
+  translate(request: AiTranslationRequest): Promise<AiTranslationResult>;
+}
+
+export interface SongLookupPort {
+  findCandidates(snippets: readonly string[]): Promise<readonly SongLookupCandidate[]>;
+}
+
+export interface TranslationCatalogRepository {
+  findCanonicalByHash(lyricsHash: string, targetLang: string): Promise<CanonicalTranslation | null>;
+  save(translation: CanonicalTranslation): Promise<CanonicalTranslation>;
+}
+
+export interface HistoryListPage {
+  readonly items: readonly UserHistorySummary[];
+  readonly nextCursor: string | null;
+}
+
+export interface AttachUserHistoryInput {
+  readonly id: string;
+  readonly userId: string;
+  readonly translationId: string;
+  readonly idempotencyKey: string | null;
+  readonly now: Date;
+}
+
+export interface UserHistoryRepository {
+  findByIdempotencyKey(userId: string, idempotencyKey: string): Promise<UserHistoryDetail | null>;
+  findActiveByUserAndTranslation(
+    userId: string,
+    translationId: string,
+  ): Promise<UserHistoryDetail | null>;
+  attachOrTouch(input: AttachUserHistoryInput): Promise<UserHistoryDetail>;
+  listByUser(params: {
+    readonly userId: string;
+    readonly query?: string;
+    readonly cursor?: string;
+    readonly limit: number;
+  }): Promise<HistoryListPage>;
+  findByIdForUser(historyId: string, userId: string): Promise<UserHistoryDetail | null>;
+  updateMetadataForUser(params: {
+    readonly historyId: string;
+    readonly userId: string;
+    readonly customTitle: string;
+    readonly customArtist: string;
+    readonly now: Date;
+  }): Promise<UserHistoryDetail | null>;
+  softDeleteForUser(params: {
+    readonly historyId: string;
+    readonly userId: string;
+    readonly now: Date;
+  }): Promise<boolean>;
+}
+
+export interface RateLimiterPort {
+  consumeOrThrow(params: {
+    readonly userId: string;
+    readonly action: string;
+    readonly maxRequests: number;
+    readonly windowSeconds: number;
+  }): Promise<void>;
+}
+
+export interface AuthenticatedUser {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+}
+
+export interface AuthSessionPort {
+  getSessionUser(headers: Headers): Promise<AuthenticatedUser | null>;
+}
+
+export interface IdGeneratorPort {
+  nextId(): string;
+}
+
+export interface ClockPort {
+  now(): Date;
+}
